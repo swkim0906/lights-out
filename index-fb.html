@@ -6175,7 +6175,7 @@ function race(host,o){
     S.aSA.needsUpdate=true}
   var SPRAY=wet&&Q<1?pts3(700,1.6,0xd8e2f0,0.35):null,SPR=wet&&Q>=1?sprayMk(Q>=2?2200:1300):null,SMK=Q>=1?sprayMk(420,night?0x6a6e76:0x9a9ea6):null,SPARK=pts3(220,0.22,0xffb050,1);   /* SMK: 사건 연기(스핀 타이어 연기 · 고장 · 충돌) */
   /* [INCFX] 사건 연출(2026-12-01 노트 163 — 엔진에 이미 있는 사건을 3D로): 접촉 불꽃 · 탄소 조각(포물선 → 노면에 남음) · 런오프 먼지 · 펑크 바퀴 · 손상 · 엔진의 파편 구간 */
-  var DUST=Q>=1?sprayMk(260,0x9a8462):null,FXN={hit:0,crash:0,dust:0,pnc:0,dmg:0,deb:0,wing:0,tl:0,stop:0};
+  var DUST=Q>=1?sprayMk(260,0x9a8462):null,FXN={hit:0,crash:0,dust:0,pnc:0,dmg:0,deb:0,wing:0,tl:0,stop:0},INCLOG=[];
   var DBG=new T.BoxGeometry(0.22,0.035,0.12),DBM=new T.MeshStandardMaterial({color:0x15161a,roughness:0.6,metalness:0.2}),DBP=[],DBI=0,DEBS=-1;
   var DTP=new T.Vector3(),DTD=new T.Vector3(),DTN=new T.Vector3();
   function dbPiece(x,y,z,vx,vy,vz,life){var m=DBP[DBI%24];if(!m){m=new T.Mesh(DBG,DBM);sc.add(m);DBP[DBI%24]=m}DBI++;
@@ -6203,6 +6203,8 @@ function race(host,o){
     iv.t=gNow();iv.g=e.g;e.vis=true;e.incS=true;FXN.stop++}
   /* 사건 연출 하나(화면의 incident · 3D 스스로의 때가 같이 씀): self = 사건 차(incV)의 때를 3D가 정함 — 화면 쪽 같은 사건이 나중에 오면 다시 하지 않는다 */
   function incDo(id,k,o2,self){var e=cars[id],ok=function(x){return !!x&&!x.dnf&&!x.hid&&!(cine&&cine.e===x)};
+      if(INCLOG.length>=20) INCLOG.shift();   /* 기기 진단(노트 163): 사건 연출 부름 마지막 20개 — 차가 보였나 · 3D가 정한 때인가 */
+      INCLOG.push({k:k,self:!!self,car:!!e,ok:ok(e),hid:!!(e&&e.hid),jump:!!(e&&e.jump),incV:!!(e&&e.incV),dnf:!!(e&&e.dnf),me:!!(e&&e.me)});
       if(!self&&e&&e.incV&&e.incV.t!=null&&(k==='spin'||k==='mis'||k==='contact')) return;
       if(k==='contact'){var e3=o2!=null?cars[o2]:null;   /* [INCFX] 접촉: 두 차가 밀리며 흔들림 · 불꽃 · 조각(사고로 리타이어한 차는 주차 '쾅'이) */
         if(ok(e)){if(!e.inc) incHit(e,1);fxBurst(e.m.position)}if(ok(e3)&&!e3.inc) incHit(e3,0.6);
@@ -7273,6 +7275,7 @@ function frameAt(s,lane,out,d,nn,Lx){var r=idxAt(s),a=r[0],b=(a+1)%n,f=r[1];
   host._dbg.vAt=vAt;host._dbg.ref=function(){return refId};host._dbg.tau=function(){return tau};   /* 중계 배속 측정(tools/dectempo.py, 노트 95) */
   host._dbg.cutN=function(){return CUTN};   /* 컷 수(노트 107 — tools/r3motion.py가 컷을 걸친 프레임을 뺀다) */
   host._dbg.incFx=function(){return FXN};   /* [INCFX] 시험(노트 163) */
+  host._dbg.incLog=function(){return INCLOG};
   host._dbg.onTrack=function(){return OFFS};host._dbg.rubber=function(){return RUB?{op:RUB.mat.opacity,nS:RUB.nS,marks:RMKI}:null};   /* [ONTRACK] 시험(노트 161) */
   host._dbg.prepT=function(){return PREPT};   /* [R3PREP2] 준비 단계 시간 */
   host._dbg.prepP=function(){return PREPP};   /* [R3PREP2] 준비 중 컴파일 전 · 뒤 프로그램 수 */
@@ -7975,6 +7978,10 @@ var CORE=(function(){
 "use strict";
 /* ===== infra/util ===== */
 
+/* [층] systems/career에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+function avgStat(d){return STATS.reduce((s,k)=>s+d.st[k],0)/STATS.length}
+/* [층] rules/cars에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+function tagHas(tr,t){return !!(tr&&tr.tags&&tr.tags.includes(t))}
 /* [HOST] 2026-11-29(노트 146): structuredClone이 없는 실행 환경을 위한 순수 JS 구조 복제 — 있는 환경(최신 브라우저 · node)에서는 아무것도 바꾸지 않는다.
    실기기(Black Shark 2 · 안드로이드 9 · Chrome 96 WebView — structuredClone은 Chrome 98부터)에서 프롤로그 · 결정 확률 · 레이스 뒤 '왜' · 대타 출전이 조용히 꺼졌다.
    규칙은 structuredClone과 같다(자기 열거 속성 · 프로토타입은 버림 · Map · Set · Date · 버퍼 · 순환 참조 · 함수는 던짐) — proto/js/lo_host.js(Unity)와 같은 식.
@@ -8019,6 +8026,8 @@ function randomNat(rng){const n=D.world.names||[];return n.length?n[Math.floor(r
 let AID=1;
 function pick2(a,rng){return a[Math.floor(rng()*a.length)]}
 function age(G){return G.age0+G.year-1}
+/* [층] rules/power-unit에서 옮김(2026-12-01 노트 168 — 아래층이 쓰는 순수 도우미는 그 층에) */
+function psL(k){return String.fromCharCode(65+clamp(k|0,0,25))}   // 사양 글자 A · B · C …
 /* 그리드 레벨(커리어 칸 G.gl) — age(G)처럼 커리어 상태 읽기. 2026-12-01 구조: modes/grid-level에서 옮김(노트 160) */
 /* 모드 효과 표(2026-12-01 구조 — 아래층은 위층을 모른다): 그리드 레벨 · 선대 모드가 불러올 때 modeFx로 채운다. 기본 = 모드가 아무것도 하지 않음 */
 const MODE_FX={glSeat:()=>0,glMul:()=>1,glStats:(G,a,st)=>st,lgRec:()=>{},lgChron:()=>[],lgPreview:()=>[],lgLine:()=>{},lgAge:(G,a)=>{a.age++}};
@@ -8262,6 +8271,12 @@ function nameText(s){if(NAMESET!=='alt'||typeof s!=='string'||!s) return s;const
 
 /* ===== sim/tyres ===== */
 
+/* [층] rules/cars에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+const TNE={hard:{p:.12,d:.82},mid:{p:0,d:1},soft:{p:-.1,d:1.15},softest:{p:-.2,d:1.3}};
+/* [층] systems/season-ops에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+const PUP={wk:[[0.905,1.135,1.346],[0.835,1.113,1.40]],fpd:['setup','long','quali'],fps:['setup','rest','quali']};   /* wk = 주말 한 번의 마모 예상(정상 · 스프린트 × 아끼기 · 보통 · 밀기 — 2026-11-20 측정: 연습 세팅 · 롱런 · 예선 연습 + 예선 + 결승 + 레이스 결정 대가 평균, SR.rd 0.42 기준) · fpd/fps = 자동 주말 연습 프로그램(기본 · 롱런 대신 쉬기) */
+/* [층] rules/power-unit에서 옮김(2026-12-01 노트 168 — 아래층이 쓰는 순수 도우미는 그 층에) */
+function srW(w){return w*5/SR.eol}   // 예전 5주말 눈금 — 손실 · 고장 식이 쓰는 값
 
 /* ---------------- race weekend ---------------- */
 /* [TYRE] 2026-11-23 실측으로 다시 맞춤(docs/notes/75, tools/tyrecal.js): 연료 보정 마모 S 0.048 · M 0.027 · H 0.011초/랩(Formula Dream FastF1 2025)
@@ -8378,14 +8393,7 @@ const CLF={a:0.22,b:0.035};   /* 타이어 절벽(수명을 넘긴 랩마다 a�
 
 /* ===== sim/plans ===== */
 
-function autoPlans(G,W,laps){return engPlans(G,W,laps).plans}   /* [PHYS] ep: 자동 주말 · 주말 이어하기의 출발 전략 = 엔지니어 추천(직접 주말에 기본으로 보이는 계획 — 엔지니어 능력 · 유대만큼 흔들림, AI 팀의 전략 품질과 같은 자리) — 예전엔 계획 식의 최선을 그대로 썼다(계획이 틀렸을 땐 상관없었다) */
-function engPlans(G,W,laps){const e=engOf(G);
-  const sd=(100-e.skill)/9*(1.1-G.d.bond.eng/250)*(e.style==='data'?0.6:1)*(e.trait==='nervous'?1.2:e.trait==='genius'?1.1:1)*(e.steady?0.8:1);
-  const est=estimatePlans(G,W,laps).map(x=>Object.assign({},x,{est:x.t+gauss()*sd}));
-  est.sort((a,b)=>a.est-b.est);
-  const b=est.length?est[0].est:0;
-  est.forEach(x=>x.edelta=x.est-b);
-  return {plans:est,sd,eng:e}}
+/* autoPlans · engPlans는 systems/story-people로 옮김(노트 169) */
 function estimatePlans(G,W,laps,o){o=o||{};{const F=!o.nofu&&fuParam(G,W,laps);if(F) return fuPlans(G,W,laps,o,F)}   /* [SRUL] fuel */
   const tr=W.tr,te=TNE[W.tn||'mid'],ty=o.ty!=null?o.ty:G.d.st.tyre;const pl=pitL(tr);const SL=c=>o.fresh?[{c,age:0}]:setsLeft(W,c,o.inv);
   const lapCost=(c,n,age0)=>{const cm=COMP[c];
@@ -8450,34 +8458,92 @@ function estPlans2(G,W,laps,o,X){const {tr,te,ty,pl,plans,lo,hi,one}=X;const IB=
 
 /* ===== sim/race-core ===== */
 
+/* [RACE_IN] 레이스 입력 포트(2026-12-01 노트 169): 차 목록 · AI 재능 · 파워유닛 · 내 차 입력은 시스템이 불러올 때 채운다(systems/weekend raceInSet) */
+function raceInMiss(){throw new Error('RACE_IN not filled')}
+const RACE_IN={cars:raceInMiss,ai:raceInMiss,pu:raceInMiss,sq:raceInMiss,ps:raceInMiss,qTal:raceInMiss,me:raceInMiss};
+function raceInSet(o){Object.assign(RACE_IN,o)}
+/* [층] rules/world에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+const PIT_BASE={f1:2.3,f2:2.9,f3:3,fr:3.2,f4:3.4,kart:4,sf:6.5,indy:7,wec:28,fe:3,gt:30};
+/* [층] rules/power-unit에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+const SR={lk:0.035,w0:2,ex:1.3,fk:4,f0:3,eol:6,ask:3.6,pw:{power:1.5,street:0.5,tech:0.7},ai:1,rd:0.42,fp:{setup:0.42,long:0.55,quali:0.3,rest:0.08},fpA:0.42,fpV:0.15,y0:2025,al:[[2026,4],[9999,3]],back:15};   /* lk 0.07은 '자주 바꾸고 강등 먹기'가 최선이 됐다(측정) · ask = 교체를 묻기 시작하는 마모(0.6 × eol) · rd = 결승 거리 한 번의 마모(정상 주말 = 연습 약 1.27 + 예선 약 0.25 + 결승 1 = 결승 거리 약 2.5배 → 약 1.05, 스프린트 주말 약 0.92 — 0.40이면 6주말 마모가 딱 6이라 7주말째를 달리는 일이 잦아 고장이 늘었다) · fp = 연습 세션 하나의 주행(결승 거리 배수, 내 프로그램별) · fpA = AI 연습 주행(±fpV, 팀 · 해 해시) */
+/* [층] rules/series-rules에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+const SRUL={seatK:0.85,f3direct:0.02,abQ:0.13,abW:80,abY:8,abYM:24,rp:[0.45,0.15,0.025,0.125,1,0.10,0.08],tsP:0.3,tsW:0.5,tsCap:[-12,20],cuEx:[-3,0.048],tsRes:0,tsAcad:8,amNew:0.4,amP6:0.2,amF1:0.2,mkA:24,mkY:6,mkYM:24,mkR:[30,18,8,0,-10,10,10,8],mkAiRb:40,mkVetRb:25,mkVet:0,mkN:12,mkPK:1.5,mkInc:0,mkRes:30,aiSh2:{f2:15,sf:170,fe:175,gt:220,indy:-20,wec:-20},kwDr:[0.02,0.085],kwSh:0.35,kwMid:0.6,awK:2.5,aiShF:{indy:140,wec:100}};   /* kwet: 카트 웨트 레이스 타이어 콜(그리드에서 슬릭/웨트 — 한 번 고르면 끝까지) */   /* dist = 레이스 길이 묶음(f3spr F3 스프린트 · kheat 카트 히트 · sfLaps SF 랩 수 · gtLaps GT 60분) */
+/* [층] rules/series-rules에서 옮김(노트 169) */
+const SF_LAPS={jpn:31,fuji:41,motegi:37,sugo:53,autop:42,okay:51};   /* [SRUL] 슈퍼 포뮬러 실제 레이스 랩 수(2026) */
+function raceLaps(G,W,rc){const S=G.season,S0=W.S0,tr=W.tr;
+  if(rc&&rc.laps) return rc.laps;   /* 모드가 정한 랩 수(주간 컵 절반 거리 — 레이스 · 계획 · AI 전략이 같은 값) */
+  /* 레이스 랩 수(레이스 · 자동 진행 · 전략 화면이 같은 값 — 2026-11-21: 예전엔 전략 화면 · 자동 진행이 따로 셈해 SF · GT · 인디 계획 랩이 실제 레이스와 달랐다) */
+  const regT=regOf(S.tier);let laps=regT.gpDist?tr.laps:(S0.laps||Math.min(tr.laps,40));
+  if(rc&&rc.sprint) laps=Math.max(8,Math.round(laps*(regT.sprF||0.75)));   /* [SRUL] F3 스프린트 40분 : 피처 45분 · 카트 히트 13랩 : 결승 25랩 */
+  /* [SRUL] SF 실제 랩 수 · GT 60분 */
+  if(regT.len) laps=regT.len==='time'?((regT.lenTab&&SF_LAPS[tr.id])||clamp(Math.round(regT.lenS/tr.lap),20,60)):Math.min(tr.laps,tr.endurance?72:60);
+  return laps}
+/* [층] rules/series-rules에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+const FEAM={cost:0.8,dt:0.42,laps:4};
+/* [층] rules/series-rules에서 옮김(노트 169) */
+function feAmRule(c,R){const L=R.laps,l=R.lap,left=L-l;
+  if(c.amUsed>=2||c.amLaps>0||left<=1) return false;
+  if(left<=FEAM.laps*(2-c.amUsed)+1) return true;
+  if(l<Math.round(L*(c.amUsed?0.5:0.22))||R.sc||R.vsc) return false;
+  const to=R.order,i=to.indexOf(c),ah=i>0?to[i-1]:null;
+  /* 감사(2026-11-22, 레이스 440번): 앞뒤 간격으로는 갈림이 약했다(엔지니어 41~48% · 동전 44~47%) — 읽히는 단서는 하나, 바로 앞차가 어택 모드 중이면 기다리는 쪽이 72% 낫다. 그 밖에는 쓸 수 있을 때 쓴다 */
+  return !(ah&&ah.amLaps>0&&(c.g0==null||c.g0<2))}
+/* [층] rules/series-rules에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+const JEWEL={indy500:{n:33,roll:3},lemans:{add:4,mech:4}};   /* [SRUL] jewel: 큰 대회(2026-11-22, CAREER_REVIEW.md 10장) — 인디 500은 원오프 출전으로 33대(실제 규정 출발 33대) · 르망 24시는 하이퍼카 원오프 4대 + 24시간 기계 고장 4배(모든 차 — 내 리타이어 약 6 → 12%). 원오프는 상위 팀 세 곳의 추가 차 · 그 시리즈 필드 상위권 실력(베테랑 · 전 F1) · 챔피언십 점수 없음 */   /* [SRUL] 인디 500은 세 줄 롤링 스타트(33대 = 11줄 × 3, 노트 100) */
+/* [층] rules/fairness에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+const FAIR={"on":1,"pro":1,"tk":1,"tcap":1,"set":1,"setB":62,"setQ":12,"setT":40,"setJ":4,"apt":1,"tq":1,"tn":1,"tn0":2,"tnK":14,"f1s":100,"f1r":40,"cap":1105,"stc":1135,"dy":1,"dyd":1,"dyr":1,"dyp":1,"prP":0.12,"kn":1,"knB":14,"knQ":12,"knT":40,"qb":1,"qbQ":0.04,"pm":1,"dm":1,"pot":1,"pk0":40,"pk1":290,"pkE":1.6,"pkR":0.35,"gC":0,"aq":1,"ts":1,"mk":1,"mkM":20,"mkP":0.6,"md":1,"mirror":0,"dwF1":0.0025,"proK":-145,"proF":0,"dlK":-75,"cupK":55,"exp":[9.4,0.9],"mig":75,"runP":{"run_f2":0.25,"run_rookie":0.25,"run_title":0.25,"run_wec":0.6,"run_indy":0.72},"r2g":0,"aiSh":{"kart":0,"f4":18,"fr":60,"f3":-12,"f2":-105,"sf":-60,"indy":-95,"fe":-110,"wec":-80,"gt":-60}};
+/* [층] systems/traits에서 옮김(노트 169) */
+function aptW(tr){const t=(tr&&tr.type)||'mixed';
+  return t==='street'?{street:1}:(t==='highspeed'||t==='oval')?{fast:1}:t==='technical'?{tech:1}:{fast:.5,tech:.5}}
+/* [층] rules/fairness에서 옮김(노트 169) */
+const APT_DT=[0.16,0.11,0.07,0.035,0,-0.035,-0.07,-0.1];  // 초/랩(90초 랩 기준)
+function faAptDt(a,tr,w){const W=aptW(tr);let dt=0;for(const k in W) dt+=W[k]*APT_DT[a[k]];w=w||0;return dt*(1-w)+APT_DT[a.wet]*w}
+function aptD(d){if(!d.apt) d.apt={street:4,fast:4,tech:4,wet:4};return d.apt}   /* 적성(없으면 기본) — 내 차 me.drec · systems aptOf가 같이 쓴다(노트 169) */
+/* [층] rules/drivers에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+const AI_PERS=i18nTbl('AI_PERS',{
+ charger:{n:'',ic:'',d:'',st:{craft:70,mental:10,cons:-50,tyre:-30},tal:['late_braker','dive_bomb','midfield_brawl','slipstream','slingshot'],ovt:0.04,def:0,mis:1.2,con:1.3,pit:-1},
+ wall:{n:'',ic:'',d:'',st:{craft:30,mental:50,cons:10,wet:-50,fit:-40},tal:['door_shut','defensive_wall','final_line'],ovt:-0.02,def:0.03,mis:1,con:1.15,pit:0},
+ saver:{n:'',ic:'',d:'',st:{tyre:90,cons:10,craft:-50,mental:-50},tal:['tyre_friend','tyre_whisperer','tyre_alchemist','desert_heat'],ovt:0,def:0,mis:0.95,con:1,pit:3},
+ qualy:{n:'',ic:'',d:'',st:{pace:20,tech:40,tyre:-40,craft:-20},tal:['front_runner','leader_aura','highspeed_nerve','one_more_lap'],ovt:0,def:-0.02,mis:1.1,con:1,pit:-1},
+ metro:{n:'',ic:'',d:'',st:{cons:80,tech:20,craft:-50,wet:-50},tal:['steady_hands','tech_sector','undercut_artist','pit_entry'],ovt:-0.02,def:0.02,mis:0.75,con:0.9,pit:0},
+ rain:{n:'',ic:'',d:'',st:{wet:110,tyre:-30,fit:-40,mental:-40},tal:['rain_lover','rain_master','storm_king','rain_god'],ovt:0,def:0,mis:1,con:1,pit:0},
+ chancer:{n:'',ic:'',d:'',st:{mental:50,craft:40,cons:-50,tech:-40},tal:['clean_start','sc_hunter','restart_ambush','lights_out','comeback'],ovt:0.02,def:0,mis:1.05,con:1.1,pit:-2},
+ grinder:{n:'',ic:'',d:'',st:{fit:90,mental:30,tech:-60,wet:-60},tal:['one_more_lap','last_lap_demon','desert_heat','door_shut'],ovt:0.01,def:0.01,mis:0.9,con:1,pit:0}});
+/* [층] rules/drivers에서 옮김(노트 169) */
+const CAST_PERS={miro:'qualy',charlotte:'metro',hangyeol:'wall',luna:'charger',legend:'wall',noa:'chancer'};
+const STY_PERS={pace:'qualy',craft:'charger',tyre:'saver',cons:'metro',wet:'rain',mental:'wall',fit:'grinder',tech:'metro'};
+const PERS_W=[['charger',17],['wall',12],['saver',14],['qualy',12],['metro',14],['rain',8],['chancer',12],['grinder',11]];
+function aiPersOf(a){if(!a) return 'metro';
+  if(a.pers&&AI_PERS[a.pers]) return a.pers;
+  if(a.id==='legend') return CAST_PERS.legend;
+  if(a.id==='noa') return CAST_PERS.noa;
+  if(a.id==='rival'&&a.arc&&CAST_PERS[a.arc]) return CAST_PERS[a.arc];
+  const sty=a.legacy&&a.legacy.sty;if(sty&&STY_PERS[sty]) return STY_PERS[sty];
+  let x=(hash('pers|'+a.id)%10000)/100;for(const [k,w] of PERS_W){x-=w;if(x<0) return k}return 'metro'}
 /* [TRAP] 값은 시뮬레이션이 쓴다(2026-12-01 구조: modes/prologue에서 옮김 — rules.dense 레이스의 배터리 함정, 노트 159) */
 /* [TRAP] 프롤로그(2026-11-19, UPGRADE_PLAN 1단계 7번): 마지막 스퍼트에서 엔지니어는 '기다려'라고 하지만 앞차 배터리가 n랩 동안 바닥 — 신호를 본 플레이어가 거슬러야 이긴다. p = 그동안 앞차를 공격하는 추월 확률 가산. 측정(프롤로그 200판, 함정이 뜬 136판): 엔지니어대로 25% · 함정에서만 거스름 40% · 침착 49% · 침착 + 함정에서 거스름 64% */
 const PRO_TRAP={n:2,p:0.6,dt:0.1,p2:0.25,dt2:0.3};   /* n랩 동안 배터리 바닥(랩 +dt초 · 막기 −p) → 그 뒤 다시 찬 배터리로 끝까지(랩 −dt2초 · 막기 +p2) */
+/* [층] rules/cars에서 옮김(노트 169) */
+const SP_BASE={cons:.3,tyre:.25,craft:.25,fit:.2};
+const SP_ADD={street:{cons:.6,mental:.2},wall:{cons:.5,mental:.2},technical:{tech:.45,cons:.2},highspeed:{mental:.35,craft:.25},fast:{mental:.35,craft:.15},oval:{craft:.4,mental:.3},slip:{craft:.6},abr:{tyre:.8},brake:{cons:.3,tech:.25},phys:{fit:.9},hot:{fit:.5},pole:{mental:.3,cons:.2},alt:{fit:.4,tech:.25},mixed:{tyre:.2,tech:.2}};
+const SP_K=0.45;
+function statProf(tr,tier){const w=Object.assign({},SP_BASE);
+  const add=a=>{if(a) for(const k in a) w[k]=(w[k]||0)+a[k]};
+  tr=tr||{};
+  add(SP_ADD[tr.type]);
+  for(const t of (tr.tags||[])) add(SP_ADD[t]);
+  if(tr.hot) add(SP_ADD.hot);
+  if(tier) add(regOf(tier).sp);
+  let sm=0;
+  for(const k in w) sm+=w[k];
+  for(const k in w) w[k]/=sm;
+  return w}
+const SBAR={k:1};
+function statBar(tier){const r=regOf(tier);if(!r||!r.bar||!r.sp) return null;const o={};for(const k in r.sp) o[k]=r.bar;return o}
+function racePace(st,prof,bar){let v=st.pace*(1-SP_K);
+  for(const k in prof){let s=st[k]==null?st.pace:st[k];if(bar&&bar[k]!=null&&s<bar[k]) s-=SBAR.k*(bar[k]-s);v+=SP_K*prof[k]*s}return v}
 
-function carList(G,W){
-  const S=G.season,d=G.d;
-  const me={id:'me',name:d.name,call:d.call,me:1,team:S.team.id,st:{},nat:d.nat};
-  for(const k of STATS) me.st[k]=eff(G,k);
-  const list=[me];
-  for(const a of S.field){const c={id:a.id,name:a.name,call:a.call||a.name,team:a.team,st:MODE_FX.glStats(G,a,aiStats(a)),ai:a,nat:a.nat};list.push(c)}
-  /* [SRUL] jewel 원오프 */
-  for(const a of (W&&W.extra)||[]){list.push({id:a.id,name:a.name,call:a.call||a.name,team:a.team,st:MODE_FX.glStats(G,a,aiStats(a)),ai:a,nat:a.nat,oneOff:1})}
-  for(const c of list){c.car=carRating(G,c.team,W.rid)+psCar(G,c,W.rid);
-    c.mate=!c.me&&c.team===S.team.id;
-    c.rival=!!c.ai&&(c.ai===G.rival||c.ai.id==='rival')}   /* [PUSPEC] 차마다: 팀 기준(그 해 공인 사양) + 장착한 유닛 사양의 차이(내 차 · AI 같은 식) */
-  for(const c of list) if(!c.me){faInputs(G,W,c);
-    {const md=1+hash('md|'+(G.seed||0)+'|'+(G.year||0)+'|'+(G.week||0)+'|'+c.id)%4;
-    c.mdAI=md;
-    for(const k in c.st) c.st[k]=Math.min(1100,c.st[k]+(md-2)*18)}}   /* [FAIR] AI도 셋업 · 적성 · 서킷 숙지 · 예선 준비 · 그 주말 컨디션(플레이어 eff의 (기분−2)×18과 같은 식) */
-  if(FAIR.mirror&&regOf(S.tier).top){const me=list[0],m=list.find(c=>c.mate);
-    if(m){m.st=Object.assign({},me.st);
-    m.setupAI=W.setup;
-    m.knowAI=W.know||0;
-    m.aptAI=Object.assign({},aptOf(G));
-    m.qbAI=W.qbonus||0;
-    m.mirror=1}}   /* [FAIR] 거울 시험(측정용): 팀메이트 = 나와 같은 입력 */
-  return list;
-}
+/* carList는 systems/weekend로 옮김(노트 169) */
 
 /* ---- race simulation: stepper ---- */
 // 3섹터(2026-11-16, 엔진 검토 ⑤): 섹터 길이 f · 섹터별 추월 기회 z(Σf·z=1 — 랩당 추월 기회는 예전과 같고, 어디서 넘는지가 서킷 성격을 따른다)
@@ -8540,15 +8606,11 @@ function raceInit(G,W,ri_,plan){this.rk('init');
   if(this.planIn&&this.planIn.seq.length>1&&!rc.sprint){try{const est=estimatePlans(G,W,laps);
     const m=est.find(x=>x.seq.join('')===this.planIn.seq.join(''));
     if(m&&est.length) this.planEst={seq:this.planIn.seq.join('→'),d:+(m.t-est[0].t).toFixed(1),best:est[0].seq.join('→'),bestStops:est[0].stops}}catch(e){}}
-  this.cars=carList(G,W);
+  this.cars=RACE_IN.cars(G,W);
   {this.fu=fuParam(G,W,laps);
     if(this.fu) for(const c of this.cars){c.fu=1;
     c.fs=0}}   /* [SRUL] fuel: 모두 가득 찬 탱크로 출발 */this.endK=(W&&JEWEL[W.rid]&&JEWEL[W.rid].mech)||1;   /* [SRUL] jewel: 르망 24시간 기계 고장 배율(모든 차) */
-  for(const c of this.cars) if(!c.me){c.tal=aiTal(G,c.ai);
-    c.pers=aiPersOf(c.ai);
-    c.mood=1+hash(this.seed+'|m|'+c.id)%4}
-  if(FAIR.mirror) for(const c of this.cars) if(c.mirror) c.tal=Object.assign({},G.d.tal||{});
-  faTalPre(this);  // AI 레이스 재능 · 그날의 기분(1~4, 무아지경 같은 기분 조건 재능)
+  RACE_IN.ai(this);   /* AI 재능 · 성격 · 그날의 기분 · 거울 재능 · faTalPre — systems/weekend raceInAi(노트 169) */
   this.sec=secOf(tr);
   this.daF=regT.trackPhys?(tr.dam!=null?tr.dam:1):0;
   this.ovF=regT.trackPhys?(tr.ovm!=null?tr.ovm:PH2.ovmDef):1;
@@ -8574,13 +8636,7 @@ function raceInit(G,W,ri_,plan){this.rk('init');
   this.lines=[];this.pending=null;this.done=false;this.fast=null;this.cut=[];this.cutSeen={};
   const startComp=this.w>0.3?(this.aw?'M':this.noTyre?'W':'I'):(plan&&plan.start)||(W.single?'M':'M');
   this.puMode=W.puMode||0;
-  this.srL=(this.rules.career&&regT.pu)?srLoss(G,W.tr):0;
-  this.srP=srPow(W.tr);
-  srAiInit(this,G,tr);
-  if(regT.pu) for(const c of this.cars) if(!c.me&&c.ai) c.puM=faPuMode(G,c,W.tr);
-  if(FAIR.mirror) for(const c of this.cars) if(c.mirror){c.srL=this.srL;
-    c.srF=0;
-    c.puM=this.puMode||0}   /* [SR] P3 AI 마모 → 출력 손실 · 고장 위험 */
+  RACE_IN.pu(this,regT);   /* [SR] 시즌 자원 손실 · 출력 · AI 마모 · AI 엔진 모드 · 거울 — systems/weekend raceInPu(노트 169) */
   let startSet=null;
   if(plan&&plan.set!=null&&W.sets&&W.sets[plan.set]&&!W.sets[plan.set].taken&&!(this.w>0.3)){startSet=W.sets[plan.set];startSet.taken=1}
   if(!startSet) startSet=takeSet(W,startComp)||{age:W.sets&&!(this.w>0.3)?14:0};
@@ -8588,13 +8644,13 @@ function raceInit(G,W,ri_,plan){this.rk('init');
     return a.length?a[a.length>>1]:d.st.tyre})(),fresh:1}):[];  // AI 전략 후보는 AI 타이어 능력(중앙값) · 새 세트로(2026-11-16 — 예전엔 내 타이어 능력 · 내 남은 세트로 계산)
   const estC=(this.pit!=='none')&&!(this.w>0.3)&&ET.aiEst&&W.sets?{}:null;   /* [PHYS] ts: AI 출발 전략 = 자기 타이어 능력 · 서킷 숙지 · 남은 세트로(나와 같은 계획 식) */
   const stMate={};   /* [STRATV] 팀마다 먼저 정한 AI 전략 — 플레이어 계획은 넣지 않는다(플레이어는 늘 자기 계획을 고르니 AI 팀메이트만 비켜 가면 플레이어만 이득) */
-  for(const c of this.cars){if(c.me) c.tsq=faStratQ(G,c);   /* [FAIR] 내 팀 전략 품질 — 엔지니어 SC 추천이 AI와 같은 창을 쓴다 */
+  for(const c of this.cars){if(c.me) c.tsq=RACE_IN.sq(G,c);   /* [FAIR] 내 팀 전략 품질 — 엔지니어 SC 추천이 AI와 같은 창을 쓴다 */
     const est=estC&&!c.me?(()=>{const inv=invOf(W,c);
       if(!inv) return est0;
       const tyK=this.fu?Math.round((c.st.tyre||500)/100)*100:Math.round(c.st.tyre||500),knK=this.fu?Math.round((c.knowAI||0)/10)*10:Math.round(c.knowAI||0);
       const key=tyK+'|'+knK+'|'+inv.filter(x=>!x.taken&&TRC.includes(x.c)).map(x=>x.c+x.age).sort().join(',');
       return estC[key]||(estC[key]=estimatePlans(G,W,laps,{ty:tyK,inv,know:knK}))})():est0;
-    if(!c.me&&est.length){const tq=faStratQ(G,c);
+    if(!c.me&&est.length){const tq=RACE_IN.sq(G,c);
       const nz=tq==null?2:Math.round(3-2*tq);
       const e=aiPickPlan(est,tq,stMate[c.team]);c.stD=e.delta;if(!stMate[c.team]) stMate[c.team]=e;   /* [STRATV] 비슷한 계획 사이에서 · 팀메이트와 나눔 */
       if(tq!=null) c.tsq=tq;
@@ -8624,6 +8680,7 @@ function raceInit(G,W,ri_,plan){this.rk('init');
     this.kwInit()}   /* 마르는 속도 랩당 kwDr(예전 고정 0.07) · kwSh는 후반 소나기 — 정답이 레이스 길이로 정해지지 않게 */
   this.wetAv=this.cars.reduce((a,c)=>a+((c.st&&c.st.wet)||500),0)/Math.max(1,this.cars.length);
   this.me=this.cars.find(c=>c.me);
+  RACE_IN.me(this);   /* 내 차 · 팀 입력(엔지니어 · 특성 · 피트 크루 · 팀 · 파워유닛) — systems/weekend raceInMe(노트 169) */
   this.me.mode=plan&&plan.mode!=null?plan.mode:0;
   {const me=this.me,tier=S.tier;this.sys={};
     if(regT.bat){this.sys.bat=1;me.bat=100;for(const c of this.cars) c.bat=100;   /* [PHYS] bat: 모든 차 배터리 */
@@ -8654,7 +8711,7 @@ function raceInit(G,W,ri_,plan){this.rk('init');
   this.mate=this.cars.find(c=>c.mate);
   this.asked={};this.windowAsked=-1;
   this.say('start_neutral',this.roll?{ex:ROLL_EX}:{});
-  if(W.aiPU&&!W.psSaid&&psOn(G)){W.psSaid=1;
+  if(W.aiPU&&!W.psSaid&&RACE_IN.ps(G)){W.psSaid=1;
     for(const o of W.aiPU.filter(x=>x.sk).map(x=>({x,c:this.cars.find(c=>c.id===x.id)})).filter(o=>o.c&&(o.c.rival||o.c.mate)).slice(0,2)) this.say('pu_spec_ai',{fallback:M('ps.ai.race',{name:o.c.call||o.c.name,sp:psL(o.x.sk)})},1)}   /* [PUSPEC] 라이벌 · 팀메이트가 새 사양 유닛을 달았다(주말 첫 레이스에 한 번 · 문구 난수 안 씀) */
   if(rc.from==='q'&&W.aiPenRes) for(const x of W.aiPenRes.filter(x=>x.rv||x.mate||x.from<=10).slice(0,2)) this.say('pu_pen_ai',{fallback:M('sr.aiPen.race',{name:x.call||x.name,pen:x.pen,to:x.to})},1);   /* [SR] P3 라이벌 · 팀메이트 · 예선 10위 안의 강등 소식(문구 난수 안 씀) */
 }
@@ -8691,14 +8748,14 @@ function wCost(comp,w){return ['S','M','H'].includes(comp)?12*Math.max(0,w-0.08)
 function ahead0(r,c){if(c.g0!=null&&c.t0===c.time) return c.g0<1.5;const i=r.order.indexOf(c);const a=r.order[i-1];return a&&!a.dnf&&c.time-a.time<1.5}
 function setTxt(a){return a?M('race.set.used',{age:a}):M('race.set.new')}   // 타이어 세트: 중고 n랩 / 새 타이어
 function pitLoss(G,race,c,sc){
-  const S=G.season;const crew=crewOf(G,c.team);const d=G.d;
+  const S=G.season;const crew=c.crewQ;const d=G.d;
   const base=race.fu&&c._fb!=null?c._fb:(PIT_BASE[S.tier]||3);
   if(race.fu) c._fb=null;   /* [SRUL] fuel: 넣는 양 · 타이어 */const lane=Math.max(12,pitL(race.W.tr)-2.3);
   const nom=c.me&&race.cfPitNom,ga=Math.abs(gauss());   /* [WHY] 반사실 사본만: 내 피트 작업을 평균(느린 스톱 · 위험 출발 없음, 난수는 그대로 굴린다) */
   let stat=base+(95-crew)*0.03+(nom?0.798:ga)*0.22*(base/2.3);
   let extra=0,inc=null;
   if(c.me){if(d.bond.crew>=70) stat-=0.15;else if(d.bond.crew<30) stat+=0.2;
-    const tf=talentFx(G,race.ctx(c),'race');
+    const tf=talEval(c.drec,race.ctx(c),'race');
     if(tf.pit) extra+=tf.pit}else if(c.tal&&race.aiTf){const at=race.aiTf(c);
     if(at.pit) extra+=at.pit}
   const slowP=0.035*(1.3-crew/100)*(c.me&&d.bond.crew<30?1.6:1);
@@ -8744,6 +8801,98 @@ const STARTV={g:3,o0:0.25,rB:1.0,rG:1,rL:0.3};
 function startTrK(tr){const o=tr&&tr.ovt!=null?tr.ovt:0.5;return Math.min(1.4,Math.max(0.4,(o+STARTV.o0)/(0.5+STARTV.o0)))}
 // 재능 페이스 배율(2026-11-08): 측정(같은 난수, F1 중위권) 페이스 +80 = 결승 +1.8위인데 불타는 투지 L3 +3.4·굶주린 늑대 +3.2, 예선 재능 L3 그리드 +7(결승 +0.3)이었다
 const TAL_RK=0.55,TAL_QK=0.5;
+/* [층] systems/talents에서 옮김(노트 169) */
+const TCOMBO=i18nTbl('TCOMBO',[
+ {id:'rain',n:'',d:'',m:['rain_lover','rain_master','storm_king','rain_god','wet_quali','rain_one_lap']},
+ {id:'street',n:'',d:'',m:['wall_kiss','street_fighter','street_blade','wall_1cm']},
+ {id:'hunt',n:'',d:'',m:['late_braker','slipstream','dive_bomb','comeback','slingshot','hungry_wolf','burning_soul','podium_from_last','midfield_brawl']},
+ {id:'wall',n:'',d:'',m:['door_shut','defensive_wall','final_line','brave_step']},
+ {id:'final',n:'',d:'',m:['one_more_lap','last_lap_demon','final_miracle','spotlight','never_give_up']},
+ {id:'tyre',n:'',d:'',m:['tyre_friend','tyre_whisperer','tyre_alchemist','ice_calc','ten_thousandth','desert_heat']},
+ {id:'pole',n:'',d:'',m:['one_lap_focus','hot_lap','q3_focus','pole_sense','tenth_god','absolute_zero','pedigree','track_limit','thousandth','warm_tyres','q1_survivor']},
+ {id:'launch',n:'',d:'',m:['clean_start','lights_out','sc_hunter','restart_ambush']},
+ {id:'night',n:'',d:'',m:['night_owl','night_rider','night_falcon','wet_quali']},
+ {id:'crown',n:'',d:'',m:['front_runner','leader_aura','emperor','the_zone']},
+ {id:'pit',n:'',d:'',m:['pit_entry','undercut_artist','ice_calc']},
+ {id:'home',n:'',d:'',m:['home_hero','home_roar','spotlight']}]);
+const TCAP={r:0.4,k:{pace:-0.15,quali:-0.15,overtake:15,defend:15,start:15,luck:13,deg:-0.2,mistake:-0.3,pit:-1,fail:-0.2,energyCost:-0.15},m:{pace:-0.25,quali:-0.25,overtake:25,defend:25,start:25,luck:20,deg:-0.35,mistake:-0.5,pit:-1.6,fail:-0.35,energyCost:-0.3},trainK:0.35,trainM:0.6};   /* 무릎 = 강한 재능 L3 하나쯤(추월 중앙값 +18 · 페이스 −0.16) — 하나만 가진 재능은 거의 그대로. pace/quali는 TAL_RK/TAL_QK를 곱하기 전 값(결승 랩당 최대 약 −0.14초 · 예전 상한 −0.18) */
+function tSoft(x,k,m,r){if(k>0) return x<=k?x:Math.min(m,k+(x-k)*r);return x>=k?x:Math.max(m,k+(x-k)*r)}
+function tfSoft(o){if(!o) return o;
+  for(const key in TCAP.k){const v=o[key];
+  if(typeof v==='number') o[key]=tSoft(v,TCAP.k[key],TCAP.m[key],TCAP.r)}
+  if(o.train&&typeof o.train==='object') for(const s in o.train){if(typeof o.train[s]==='number') o.train[s]=tSoft(o.train[s],TCAP.trainK,TCAP.trainM,TCAP.r)}
+  return o}
+function whenOk(w,c){
+  if(w.wet!=null&&!!c.wet!==!!w.wet) return false;
+  if(w.track&&!w.track.includes(c.track)) return false;
+  if(w.phase&&!w.phase.includes(c.phase)) return false;
+  if(w.pos&&(c.pos<w.pos[0]||c.pos>w.pos[1])) return false;
+  if(w.chasing&&!c.chasing) return false;
+  if(w.defending&&!c.defending) return false;
+  if(w.tyreAge&&!(c.tyreAge>=w.tyreAge)) return false;
+  if(w.sc&&!c.scRestart) return false;
+  if(w.night&&!c.night) return false;
+  if(w.hot&&!c.hot) return false;
+  if(w.home&&!c.home) return false;
+  if(w.tier&&!w.tier.includes(c.tier)) return false;
+  if(w.session&&!w.session.includes(c.session)) return false;
+  if(w.mood&&!w.mood.includes(c.mood)) return false;
+  if(w.teammateNear&&!c.teammateNear) return false;
+  if(w.lead&&c.pos!==1) return false;
+  return true;
+}
+/* [층] rules/drivers에서 옮김(노트 169) */
+function talIsLoad(t){return !!t&&!t.neg&&(t.type==='race'||t.type==='quali')}
+function talFxOf(tal,ctx){const out={};
+  const trig=[];
+  for(const id in tal){const t=D.TAL[id];
+  if(!t||t.type!=='race') continue;
+  const lv=t.lv&&t.lv[Math.min(3,tal[id])-1];
+  if(!lv) continue;
+  if(t.when&&!whenOk(t.when,ctx)) continue;
+  let u=false;
+  for(const k in lv){const v=lv[k];
+  if(typeof v==='number'){out[k]=(out[k]||0)+v;
+  u=true}}
+  if(u&&t.when) trig.push(t)}
+  out._trig=trig;
+  return out}
+/* [층] systems/talents · systems/traits에서 옮김(노트 169): 내 재능 평가 — 드라이버 기록 d(레이스 me.drec = G.d)로, talentFx는 한 줄 위임 */
+function trList(d){return Object.keys(d.traits||{}).map(id=>D.TR&&D.TR[id]).filter(Boolean)}
+function talEval(d,ctx,type,raw){   /* raw: 재능 효과 합 상한(TCAP) 전 값 — 재능 시트 상한 칸용 */
+  // returns summed numeric effects from owned talents whose when matches ctx
+  const out={};const trig=[];const cc={};const Ld=Array.isArray(d.tload)?d.tload:null;   /* [TLOAD] 장착한 레이스 · 예선 재능만(장착이 아직 없으면 — 예전 세이브의 첫 주말 전 — 모두) */
+  for(const id in d.tal){
+    const t=D.TAL[id];if(!t) continue;
+    if(Ld&&talIsLoad(t)&&!Ld.includes(id)) continue;
+    if(type&&t.type!==type&&!(type==='race'&&t.type==='quali'&&ctx&&ctx.session==='quali')) {if(!(type==='any')) continue}
+    const lv=t.lv&&t.lv[Math.min(3,d.tal[id])-1];if(!lv) continue;
+    if(t.when&&ctx&&!whenOk(t.when,ctx)) continue;
+    if(t.when&&!ctx) continue;
+    let used=false;
+    for(const k in lv){const v=lv[k];
+      if(typeof v==='number'){out[k]=(out[k]||0)+v;
+      used=true;
+      for(const cb of TCOMBO) if(cb.m.includes(id)){const a=(cc[cb.id]=cc[cb.id]||{});
+      a[k]=(a[k]||0)+v}}else if(typeof v==='object'){out[k]=out[k]||{};
+      for(const s in v) out[k][s]=(out[k][s]||0)+v[s];
+      used=true}}
+    if(used&&t.when) trig.push(t);
+  }
+  if(ctx&&(type==='race'||type==='quali'||type==='any')){
+    for(const t of trList(d)){if(!t.race) continue;if(t.when&&!whenOk(t.when,ctx)) continue;
+      for(const k in t.race){const v=t.race[k];if(typeof v==='number') out[k]=(out[k]||0)+v}
+      if(t.when) trig.push({id:'tr_'+t.id,n:t.n,cut:false})}
+  }
+  for(const cb of TCOMBO){const a=cc[cb.id];
+    if(!a) continue;
+    const own=cb.m.filter(id=>d.tal[id]&&(!Ld||Ld.includes(id))).length;   /* [TLOAD] 장착한 것끼리 */
+    if(own<2) continue;
+    const f=own>=3?0.5:0.25;
+    for(const k in a) out[k]=(out[k]||0)+a[k]*f;
+    if(own>=3) trig.push({id:'combo_'+cb.id,n:M('cr.talentFx.1',{cbN:cb.n}),cut:true,rar:'combo'})}
+  if(!raw) tfSoft(out);out._trig=trig;return out;
+}
 /* ---- [LIVE] 라이브 레이스(2026-11-19, 사용자: "레이스는 결정론이 아닌 실시간 라이브 느낌으로") ----
    race.live(직접 지휘)면 공방 · 마지막 스퍼트 결정은 레이스를 멈추지 않고 '지금 할 수 있는 조작'(av)으로 남는다 — 창은 LIVE_K랩, 안 누르면 그냥 사라진다(= 기다림).
    페이스는 결정이 아니라 언제든 바꾸는 조작(setPace — 30% · 66% 페이스 결정 없음, 밀기는 랩마다 파워유닛 · 체력 대가 liveCost). 조작도 결정과 같은 decide()로 들어가
@@ -8782,7 +8931,7 @@ function secCmp(me,a){if(!me||!a||!me.ss||!a.ss||me.ss.length<3||a.ss.length<3) 
   return {s:b,v:bv}}
 const TL_TRACK={aut:2.6,qat:2.2,bhr:1.5,usa:1.6,mex:1.3,ned:1.2,abu:1.2,gbr:1.1,mon:0.2,sgp:0.5,aze:0.5,lvg:0.6,mad:0.7};
 // 리플레이(2026-11-16): 같은 레이스(같은 입력 · 시드로 만든 r)에 결정 기록(rpl [랩, 종류, 선택]) · 스타트 입력(rplS)을 그대로 넣어 다시 돌린다 — 컵 기록 검증 · 버그 재현 · 엔진 테스트
-function replayRun(r,log){const L=(log&&log.d)||[];let k=0,g=0;if(log&&log.s){r.startIn=log.s[0];r.startJump=!!log.s[1]}if(log&&log.lv) r.live=true;
+function replayRun(r,rlog){const L=(rlog&&rlog.d)||[];let k=0,g=0;if(rlog&&rlog.s){r.startIn=rlog.s[0];r.startJump=!!rlog.s[1]}if(rlog&&rlog.lv) r.live=true;
   while(!r.done&&g++<6000){if(r.live) k=rplLive(r,L,k);
     r.step();
     if(r.pending){const e=L[k];
@@ -8850,20 +8999,20 @@ function qInit(G,W,key){this.rk('init');
   this.rainSaid=false;
   this.fcRain=!wet&&W.fc&&W.fc.q==='change';
   const qc=wet&&!this.aw?'I':(W.qc||'S');this.qc=qc;this.prof=QPRO[S.tier]||QPRO.def;this.temp=(W.temp&&W.temp.q)||33;
-  const cars=carList(G,W),te=TNE[W.tn||'mid'],B=this.B;
+  const cars=RACE_IN.cars(G,W),te=TNE[W.tn||'mid'],B=this.B;
   const qe=c=>(100-c.car)*S0.cw+(1000-c.st.pace)*S0.dw;const myq=cars.find(c=>c.me);const qpEst=myq?1+cars.filter(c=>!c.me&&qe(c)<qe(myq)).length:5;
-  const tf=talentFx(G,ctxFor(G,W,{session:'quali',pos:qpEst,phase:'q',wet:!!wet}),'any');   /* [TLOAD] 비 예선 재능 버그 고침 */
+  const tf=talEval(myq.drec,ctxFor(G,W,{session:'quali',pos:qpEst,phase:'q',wet:!!wet}),'any');   /* [TLOAD] 비 예선 재능 버그 고침 */
   W.qTrig=(tf._trig||[]).filter(t=>t&&t.type==='quali').map(t=>t.id);   /* [TMAS] 예선에서 깨어난 예선 재능(숙련용) */
   Object.defineProperty(this,'trig',{value:tf._trig||[],writable:true,enumerable:false});
   const fr=!!regOf(S.tier).top&&d.bond.mate>=60&&tr.type==='highspeed';
   const nwS=regOf(S.tier).qNew||2;
   this.cars=cars.map(c=>{const wq=wet?(c.st.wet*0.6+c.st.pace*0.4):c.st.pace;
     let b=B+(100-c.car)*S0.cw*B/90+(1000-(wq*0.85+c.st.mental*0.15))*S0.dw*B/90+(wet?B*0.08:COMP[qc].p+te.p);
-    if(c.me){b+=aptDt(G,tr,wet)*B/90-(W.setup-60)*0.003+W.qbonus+Math.max(-0.2,(tf.quali||0)*TAL_QK+(tf.pace||0)*TAL_RK*0.5)*B/90;if(fr) b-=0.06}
+    if(c.me){b+=faAptDt(aptD(c.drec),tr,wet)*B/90-(W.setup-60)*0.003+W.qbonus+Math.max(-0.2,(tf.quali||0)*TAL_QK+(tf.pace||0)*TAL_RK*0.5)*B/90;if(fr) b-=0.06}
     else{{if(c.setupAI!=null) b-=(c.setupAI-60)*0.003;
       if(c.qbAI) b+=c.qbAI;
       if(c.aptAI) b+=faAptDt(c.aptAI,tr,wet)*B/90;
-      const tq=faQTal(G,W,c,wet,1+cars.filter(x=>x!==c&&qe(x)<qe(c)).length);
+      const tq=RACE_IN.qTal(G,W,c,wet,1+cars.filter(x=>x!==c&&qe(x)<qe(c)).length);
       if(tq) b+=tq*B/90}
       if(c.mate&&fr) b-=0.03}
     const pk=c.me?null:aiPersOf(c.ai);
@@ -9705,10 +9854,10 @@ Race.prototype.lapTime=function(c,tf){
     c.amLaps--}}   /* [SRUL] feAM: AI도 같은 에너지 · 어택 모드 */
   if(!c.me&&this.sys&&this.sys.traffic&&!this.sc&&!this.vsc&&R()<0.2) t+=rnd(0.2,1.3);   /* VSC · FCY 중엔 트래픽 손실 없음 — 내 차와 같게([FAIR] 2026-11-27) */
   if(c.me){t+=-(this.W.setup-60)*0.003;
-    {const e=engOf(this.G);
+    {const e=c.eng;
     if(e.style==='fire'&&ahead0(this,c)) t-=0.04+Math.max(0,e.skill-70)/1500}
     if(tf&&tf.pace) t+=Math.max(-0.18,tf.pace*TAL_RK)*base/90;
-    t+=aptDt(this.G,tr,this.w)*base/90;
+    t+=faAptDt(aptD(c.drec),tr,this.w)*base/90;
     if(this.G.d.energy<20) t+=0.08}
   else{if(c.setupAI!=null) t+=-(c.setupAI-60)*0.003;
     /* 엔지니어 성향 fire(앞차 1.5초 안 페이스) — 그 차 레이스 엔지니어(faEng), 내 차와 같은 식(노트 136 · 기능 동결 목록 A3) */
@@ -9787,7 +9936,7 @@ Race.prototype.planLap=function(c,tf){const G=this.G,d=G.d,W=this.W,tr=W.tr,S=G.
     // AI weather call (all series)
     if(!c.me&&!this.noTyre&&!this.sc&&!this.pitShut(lap)&&((this.w>0.15&&['S','M','H'].includes(c.comp))||(this.w<0.3&&['I','W'].includes(c.comp)))&&L-lap>1&&lap-(c.wcL||-9)>=2){c.wcL=lap;
       /* [FAIR] AI 비 콜 = 그 차 엔지니어의 능력 · 성향(내 엔지니어 wcN과 같은 식 — 예전엔 팀과 무관하게 0.35, 2026-11-27) */
-      const ce=c.mirror?engOf(G):c.eng;
+      const ce=c.mirror?this.me.eng:c.eng;
       const tc=this.tyreCall(c,ce?(100-ce.skill)/140*(ce.style==='veteran'?0.6:1):0.35);
       if(tc.best!=='stay'&&tc.gain>1.5){c.prePos=this.order.indexOf(c);
       if(this.fu) this.fuPrep(c,lap,true,false);
@@ -9870,7 +10019,7 @@ Race.prototype.planLap=function(c,tf){const G=this.G,d=G.d,W=this.W,tr=W.tr,S=G.
     if(tf&&tf.mistake) mis*=Math.max(.1,1+tf.mistake);  // AI 재능도
     if(!c.me&&c.pers&&ET.pers&&!this.npers) mis*=AI_PERS[c.pers].mis;  // AI 성격
     if(c.me&&c.defB&&lap<=c.defB) mis*=!this.rules.btl?1.4:BTL.blkMis;
-    {const e=c.me||c.mirror?engOf(G):c.eng;
+    {const e=c.me||c.mirror?this.me.eng:c.eng;
     if(e&&e.style==='calm') mis*=0.9-Math.max(0,e.skill-70)/500}   /* 엔지니어 성향 calm — AI도 같은 식([FAIR] 2026-11-27) */
     c.prL=c.gb0!=null&&c.gb0<1.0&&!this.sc&&!this.vsc?Math.min(PRS.n,(c.prL||0)+1):Math.max(0,(c.prL||0)-2);
     if(c.prL) mis*=1+PRS.k*(c.prL/PRS.n);   /* [PRS] 압박 — 선두도 받는다 */
@@ -9891,14 +10040,14 @@ Race.prototype.planLap=function(c,tf){const G=this.G,d=G.d,W=this.W,tr=W.tr,S=G.
         else this.pen(c,'time',c.tl===4?5:10,M('race.c.planLap.7',{cTl:c.tl}))}}
     if(c.dmg) lt+=c.dmg;
     // reliability
-    let rel=regOf(S.tier).top?(f1Team(G,c.team)||{rel:90}).rel:88;
-    if(regOf(S.tier).top){const tm=f1Team(G,c.team);
+    let rel=regOf(S.tier).top?(c.teamR||{rel:90}).rel:88;
+    if(regOf(S.tier).top){const tm=c.teamR;
       const T=(W.temp&&W.temp.race)||35;
       if(tm&&tm.parts&&T>40) rel-=(T-40)*(92-tm.parts.cool)/60;
-      if(c.me){const p=puState(G);
+      if(c.me){const p=this.puR;
       rel-=(this.rules.career?SR.fk*Math.pow(Math.max(0,srW(p.wear)-SR.f0),2):Math.max(0,p.wear-4.5)*2)+(this.puMode>0?1.2:0)}else if(c.srF&&this.rules.career) rel-=c.srF}   /* [SR] P3 AI 마모 → 고장 */
     let relM=1;
-    if(c.me){relM=spMul(G,'dnf')*Math.max(.4,1-((d.luck||0)+(tf&&tf.luck||0))*0.03)}else if(tf&&tf.luck) relM=Math.max(.4,1-tf.luck*0.03);
+    if(c.me){relM=c.spDnf*Math.max(.4,1-((d.luck||0)+(tf&&tf.luck||0))*0.03)}else if(tf&&tf.luck) relM=Math.max(.4,1-tf.luck*0.03);
     relM*=this.endK||1;
     // 2026-11-11: 내 차의 기계 고장은 곧바로 리타이어가 아니라 경고 → '아껴 달린다/그대로 민다' 선택(MECH). 남은 3랩 미만·프롤로그류(pro)·AI는 예전처럼 즉시 리타이어
     if(c.me&&c.mech){if(c.mech.h&&R()<c.mech.h){if(!p.ev||p.ev.k!=='crash') p.ev={s:secAt(),k:'mech',stop:R()<Math.min(0.9,0.55*incKm(IP))}}else if(c.mech.mode==='nurse') lt+=MECH.dt}
@@ -9994,14 +10143,14 @@ Race.prototype.tryPass=function(B,A,i,s,SE){const G=this.G,d=G.d,W=this.W,tr=W.t
       const bt=B.btl&&B.btl.id===A.id?B.btl.n:0;
       let p=(NV?0:(0.04+(tr.ovt*0.3+clamp((A.time-B.time)/f*0.5,0,0.3))*0.6))+(B.st.craft-A.st.craft)/1300+Math.min(0.12,bt*0.035)+(NV?0:clamp(((A.age||0)-(B.age||0))*0.006,-0.05,0.12))+(B.om&&!B.me?0.06:0)+(!B.me&&B.omLap===lap?OM.dp:0)+(B.ptp===lap&&this.sys&&this.sys.p2pR?P2P.dp:0);  // 2026-11-07: 0.36+0.45·ovt → 경기당 AI 자리바꿈 80~100(실제 F1 트랙 추월 20~45). 2026-11-08: 기본·트랙·페이스 항 ×0.6 + 실패 후 0.6~1.2초 처짐 + 더티 에어 0.32 — 트랙 추월 80→57/경기, 예선으로 얻은 그리드가 결승에 0%→약 38% 남는다(트랙 포지션의 가치)
       if(tagHas(this.W.tr,'slip')) p+=0.05*Math.sign((B.car||0)-(A.car||0));  // 슬립스트림 서킷: 차 성능 우위가 직선에서 더 잘 먹힌다
-      if(B.me){const tf=talentFx(G,this.ctx(B),'race');
+      if(B.me){const tf=talEval(B.drec,this.ctx(B),'race');
         if(NV) tk+=(tf.overtake||0)/100;else p+=(tf.overtake||0)/100;   /* [TOVT] OVT2면 재능은 페이스 몫의 승산에 */
         if(B.boostL>0||B.omLap===this.lap) p+=0.06;
         if(B.bst&&!B.bst.def&&this.lap<=B.bst.until) p+=B.bst.dp;
         if(B.prep&&this.lap<=B.prep) p+=BTL.prep}else{const at=this.aiTf(B,{chasing:true});
         if(NV) tk+=(at.overtake||0)/100;else p+=(at.overtake||0)/100;
         p+=(B.pers&&ET.pers&&!this.npers?AI_PERS[B.pers].ovt:0)}  // 오버테이크 모드는 AI와 같은 +6% · 부스트(배틀 선택지)
-      if(A.me){const tf=talentFx(G,this.ctx(A),'race');
+      if(A.me){const tf=talEval(A.drec,this.ctx(A),'race');
         if(NV) tk-=(tf.defend||0)/100;else p-=(tf.defend||0)/100;
         if(A.defB&&this.lap<=A.defB) p-=!this.rules.btl?0.15:BTL.blkP;
         if(A.bst&&A.bst.def&&this.lap<=A.bst.until) p-=A.bst.dp;
@@ -10125,7 +10274,7 @@ Race.prototype.step=function(){
     /* [SRUL] 푸시 투 패스: 앞차 1초 안이면 쓴다(나도 엔지니어가 같은 규칙으로 — '지금 승부'는 한 번 더), 막판엔 남은 걸 쓴다 */
     if(!c.me&&(c.rival||c.mate)&&CR()<.5) this.say('p2p_ai',{fallback:M('rule.c.p2pAi',{call:c.call,sys:this.sys.p2p})})}}}
   // engineer radio
-  if(!this.noRadio){const e=engOf(G);
+  if(!this.noRadio){const e=this.me.eng;
     /* [KRADIO] 카트는 비 레이더 · 간격 무전 없음 */const pre={calm:'',data:M('race.c.step.3'),fire:'',veteran:M('race.c.step.4')}[e.style]||'';
     const lead=Math.round(1+e.skill/22+(e.style==='veteran'?2:0));
     if(this.rainAt>0&&lap===Math.max(1,this.rainAt-lead)&&!this.asked.radar){this.asked.radar=1;
@@ -10167,7 +10316,7 @@ Race.prototype.step=function(){
     this.say('save_done',{fallback:M('race.c.step.30')})}
     me.tmp=null}}
   // per-car lap
-  const meTf=talentFx(G,this.ctx(this.me),'race');
+  const meTf=talEval(this.me.drec,this.ctx(this.me),'race');
   // 2026-11-11: 같은 랩에 재능이 여럿 깨어나면(레이스 시작 때 조건 재능·특성·조합이 한꺼번에) 중계 한 줄로 묶는다 — 예전엔 재능마다 한 줄(중요도 1 → 랩 세그먼트 +1.3초씩)과 토스트가 줄줄이 떴다
   {const nw=(meTf._trig||[]).filter(t=>!this.cutSeen[t.id]);
     if(nw.length>=2){for(const t of nw){this.cutSeen[t.id]=1;if(t.cut) this.cut.push(t)}
@@ -10332,7 +10481,7 @@ Race.prototype.pen=function(c,type,v,why,pp){
   if(pp) c.penPts=(c.penPts||0)+pp;
   const tx=type==='time'?M('race.c.pen.1',{v}):type==='dt'?M('race.c.pen.2'):type==='sg'?M('race.c.pen.3',{v}):type==='warn'?M('race.c.pen.4'):type==='bw'?M('race.c.pen.5'):'';
   if(c.me&&this.noRadio) this.say('pen_me',{fallback:M('race.c.pen.11',{call:this.G.d.call,why,tx})},2);   /* [KRADIO] 카트: 엔지니어 대신 스튜어드 판정 */
-  else if(c.me){const e=engOf(this.G);
+  else if(c.me){const e=c.eng;
     this.say('pen_me',{fallback:M('race.c.pen.10',{eN:e.n,why,tx,v1:pp?M('race.c.pen.6',{pp}):'',v2:type==='time'?(this.pit!=='none'?M('race.c.pen.7'):M('race.c.pen.8')):type==='dt'||type==='sg'?M('race.c.pen.9'):''})},2)}
   else if(this.order.indexOf(c)<10||c.mate||c.rival) this.say('penalty_other',{other:c.call,why,v,fallback:M('race.c.pen.11',{call:c.call,why,tx})},1);
 };
@@ -10352,7 +10501,7 @@ Race.prototype.redRestart=function(){
 };
 Race.prototype.doStart=function(){return this.rsub('st'+(this.restarting?'r':''),()=>this._doStart())};
 Race.prototype._doStart=function(){
-  const tf=talentFx(this.G,this.ctx(this.me),'race');
+  const tf=talEval(this.me.drec,this.ctx(this.me),'race');
   const sIn=(!this.restarting&&this.startIn!=null)?this.startIn:null,sJump=!this.restarting&&this.startJump;
   if(sIn!=null||sJump) this.rplS=[sIn,sJump?1:0];  // 리플레이용 스타트 입력
   const kT=startTrK(this.W&&this.W.tr),keyed=this.order.map((c,i)=>{let s=c.st.craft*0.6+c.st.mental*0.4+rnd(0,250);
@@ -10443,8 +10592,8 @@ Race.prototype.decisionFor=function(){
   if(this.fu){const fz=this.fuMe(l);if(fz) return fz===1?null:fz}   /* [SRUL] fuel: 연료가 다음 스톱까지 안 닿으면 앞당긴다 · 닫힌 피트 긴급 급유 */
   if(l===0&&this.kw&&!this.asked.kw){this.asked.kw=1;return this.kwDec()}   /* [SRUL] 카트 웨트 레이스: 그리드에서 슬릭/웨트 */
   // rain
-  const wcN=()=>{const e=engOf(G);return (100-e.skill)/140*(e.style==='veteran'?0.6:1)};
-  const wcTxt=(tc)=>{const e=engOf(G);
+  const wcN=()=>{const e=me.eng;return (100-e.skill)/140*(e.style==='veteran'?0.6:1)};
+  const wcTxt=(tc)=>{const e=me.eng;
     return tc.best==='stay'?M('race.wc.stay',{eng:e.n,rem:tc.rem,loss:Math.max(0,-tc.gain).toFixed(0)}):M('race.wc.go',{eng:e.n,comp:COMP[tc.best].n,rem:tc.rem,gain:tc.gain.toFixed(0)})};
   if(!this.noTyre&&!this.pitShut(l+1)&&this.w>0.2&&['S','M','H'].includes(me.comp)&&L-l>1&&!this.asked['rain'+Math.floor(l/3)]){this.asked['rain'+Math.floor(l/3)]=1;
     const tc=this.tyreCall(me,wcN());
@@ -10458,7 +10607,7 @@ Race.prototype.decisionFor=function(){
   if(this.pit!=='none'&&!this.sc&&!this.pitShut(l+1)&&me.plan.length&&L-l>6&&(this.recentPit||[]).length){
     const rp=this.recentPit.filter(x=>x.lap===l);this.recentPit=[];
     for(const x of rp){const c=this.cars.find(y=>y.id===x.id);if(!c||c.dnf||c.mate) continue;const nC=this.asked.covN||0;if(nC>=2) break;
-      const ci=this.order.indexOf(c),mi=this.order.indexOf(me);const e=engOf(G);const life=this.lifeB(me.comp);
+      const ci=this.order.indexOf(c),mi=this.order.indexOf(me);const e=me.eng;const life=this.lifeB(me.comp);
       const wasBehind=c.prePos!=null&&c.prePos===mi+1&&ci>mi;const wasAhead=c.prePos!=null&&c.prePos===mi&&ci>mi;
       if(wasBehind&&(this.rules.dense||me.age>=life*0.45)){this.asked.covN=nC+1;
         const recC=me.age>life*(this.rules.dense?0.55:PIT_HOLD)&&(!this.fu||this.fuWin(me,l+1));
@@ -10473,30 +10622,30 @@ Race.prototype.decisionFor=function(){
     return st?{id:'red'+c,l:M('race.dec.red.o.tyre',{comp:COMP[c].n,set:setTxt(st.age)})}:null}).filter(Boolean);
     return {k:'red',q:M('race.dec.red.q',{restart:M(wet?'race.dec.red.rolling':'race.dec.red.standing')}),opts:opts.concat([{id:'keep',l:M('race.dec.red.o.keep')}])}}
   if(this.advAsk&&!me.dnf){const o=this.cars.find(c=>c.id===this.advAsk.other);this.advAsk=null;if(o&&!o.dnf&&this.order.indexOf(o)===pos){
-    return {k:'adv',q:this.noRadio?M('kradio.adv.q',{who:o.call}):M('race.dec.adv.q',{eng:engOf(G).n,who:o.call}),opts:[{id:'give',l:M('race.dec.adv.o.give')},{id:'keep',l:M('race.dec.adv.o.keep')}],other:o.id}}}
+    return {k:'adv',q:this.noRadio?M('kradio.adv.q',{who:o.call}):M('race.dec.adv.q',{eng:me.eng.n,who:o.call}),opts:[{id:'give',l:M('race.dec.adv.o.give')},{id:'keep',l:M('race.dec.adv.o.keep')}],other:o.id}}}
   if(this.yellow&&this.yellow.dbl&&!this.asked['yel'+this.yellow.until]&&!this.sc&&!this.vsc){this.asked['yel'+this.yellow.until]=1;
     return {k:'yel',q:M('race.dec.yel.q'),opts:[{id:'slow',l:M('race.dec.yel.o.slow')},{id:'min',l:M('race.dec.yel.o.min')}]}}
   if(me.mech&&!me.mech.asked&&!this.red&&L-l>=1){me.mech.asked=1;
     const rem=L-l,pP=1-Math.pow(1-MECH.hP,rem),pN=1-Math.pow(1-MECH.hN,rem),cost=MECH.dt*rem;
     const iM=this.order.indexOf(me),beh=this.order.slice(iM+1).filter(c=>!c.dnf),nB=beh.length,lose=beh.filter(c=>c.time-me.time<cost*l/L).length;
     // 엔지니어 계산: 아끼면 '시간 손실 안에 있는 뒤차 수 + 낮은 고장 확률', 밀면 '고장 확률 × 뒤에 있는 차 수'만큼 잃는다고 본다
-    const eN=lose*0.8+pN*Math.max(0,nB-lose),eP=pP*nB,recN=eN<=eP;const eM=engOf(G);
+    const eN=lose*0.8+pN*Math.max(0,nB-lose),eP=pP*nB,recN=eN<=eP;const eM=me.eng;
     const sayM=recN?(lose?M('race.dec.mech.nurseLose',{lose}):M('race.dec.mech.nurseSafe')):M('race.dec.mech.push',{cost:Math.round(cost),lose,rem});
     return {k:'mech',q:this.noRadio?M('kradio.mech.q',{what:me.mech.what,rem}):M('race.dec.mech.q',{what:me.mech.what,rem,eng:eM.n,say:sayM}),opts:[{id:'nurse',l:M('race.dec.mech.o.nurse',{dt:MECH.dt,p:Math.round(pN*100)})},{id:'push',l:M('race.dec.mech.o.push',{p:Math.round(pP*100)})}],recId:recN?'nurse':'push'}}
   if(me.dmg&&this.pit!=='none'&&!this.asked.dmg&&L-l>3&&!this.red){this.asked.dmg=1;
     // 수리 추천(2026-11-11): 예전엔 추천이 없어 자동 진행이 첫 선택지(소프트로 피트)를 골랐다 — 같은 순간 비교에서 버티는 쪽이 결승 2.5~11위 앞. 버티는 손해(손상×수리까지 랩) vs 피트 손해를 견준다
     const nx=me.plan.length?Math.max(0,me.plan[0]-l):null,run=nx!=null?nx:L-l,stayC=me.dmg*run,plC=(pitL(W.tr)+1)*flgK(this.sc,this.vsc),soon=nx!=null&&nx<6,recPit=soon||stayC>plC*0.8;
-    const rcD=this.w>0.75?'W':this.w>0.3?'I':(me.seq&&me.seq[0])||(L-l>this.lifeB('H')*0.8?'H':'M');const eD=engOf(G);
+    const rcD=this.w>0.75?'W':this.w>0.3?'I':(me.seq&&me.seq[0])||(L-l>this.lifeB('H')*0.8?'H':'M');const eD=me.eng;
     const sayD=recPit?(soon?M('race.dec.dmg.soon'):M('race.dec.dmg.pit',{stay:Math.round(stayC)})):(nx!=null?M('race.dec.dmg.wait',{pit:Math.round(plC),nx,stay:Math.round(stayC)}):M('race.dec.dmg.stay',{pit:Math.round(plC),stay:Math.round(stayC)}));
     return {k:'dmg',q:M('race.dec.dmg.q',{loss:me.dmg.toFixed(1),eng:eD.n,say:sayD}),opts:tyreOpt('race.dec.pre.wing').concat([{id:'stay',l:M(nx!=null?'race.dec.dmg.o.stayNext':'race.dec.dmg.o.stay')}]),rec:recPit?rcD:null,recId:recPit?null:'stay'}}
   if(this.vsc>0&&this.vscStart===l-0&&this.pit!=='none'&&!this.pitShut(l+1)&&!this.asked['vsc'+l]&&L-l>4&&me.plan.length){this.asked['vsc'+l]=1;
-    return Object.assign({k:'sc',q:M('race.dec.vsc.q',{rejoin:this.rejoinTxt(this.w>0.3?'I':(me.seq&&me.seq[0])||'M',true)}),opts:tyreOpt('race.dec.pre.pit').concat([{id:'stay',l:M('race.dec.sc.o.stay')}])},this.scRec(...this.scWin(false),engOf(G).skill/100))}
+    return Object.assign({k:'sc',q:M('race.dec.vsc.q',{rejoin:this.rejoinTxt(this.w>0.3?'I':(me.seq&&me.seq[0])||'M',true)}),opts:tyreOpt('race.dec.pre.pit').concat([{id:'stay',l:M('race.dec.sc.o.stay')}])},this.scRec(...this.scWin(false),me.eng.skill/100))}
   if(this.fu&&this.sc>0&&this.scDep+((this.pc&&this.pc.sc)||0)===l&&!this.asked['sc'+l]&&L-l>1){this.asked['sc'+l]=1;
     const fd=this.fuScDec(l);
     if(fd) return fd}   /* [SRUL] fuel: 코션 피트 — 연료 창 */
   if((ET.scOld?this.sc===3:this.sc>0&&this.scDep+((this.pc&&this.pc.sc)||0)===l)&&this.pit!=='none'&&!this.asked['sc'+l]&&L-l>5&&!(this.mr&&this.mr.min&&l<this.mr.min&&!me.mandOk)){  // 2026-11-16: SC가 나온 직후(대열이 붙기 전)에 묻는다 — 예전 sc===3은 0~2랩 늦게 물었다(피트가 공짜라 상관없었다)
 this.asked['sc'+l]=1;
-  return Object.assign({k:'sc',q:M(this.flN&&this.flN.sc==='CAUTION'?'rule.dec.caution.q':'race.dec.sc.q',{rejoin:this.rejoinTxt(this.w>0.3?'I':(me.seq&&me.seq[0])||'M',true)}),opts:tyreOpt('race.dec.pre.pit').concat([{id:'stay',l:M('race.dec.sc.o.stay')}])},this.scRec(...this.scWin(true),engOf(G).skill/100))}  // 타이어 사용 30~50%는 피트−남기 +0.16위(반반) → 50%부터
+  return Object.assign({k:'sc',q:M(this.flN&&this.flN.sc==='CAUTION'?'rule.dec.caution.q':'race.dec.sc.q',{rejoin:this.rejoinTxt(this.w>0.3?'I':(me.seq&&me.seq[0])||'M',true)}),opts:tyreOpt('race.dec.pre.pit').concat([{id:'stay',l:M('race.dec.sc.o.stay')}])},this.scRec(...this.scWin(true),me.eng.skill/100))}  // 타이어 사용 30~50%는 피트−남기 +0.16위(반반) → 50%부터
   if(!this.fu&&this.pit!=='none'&&me.plan.length&&l>=me.plan[0]-1&&this.w>0.3&&['I','W'].includes(me.comp)) me.plan[0]=l+2;
   if(this.fu&&me.plan.length&&l>=me.plan[0]-1&&this.windowAsked!==me.plan[0]&&me.pitL!==l&&!this.pitShut(l+1)){this.windowAsked=me.plan[0];
     const fd=this.fuPitDec(l);
@@ -10507,7 +10656,7 @@ this.asked['sc'+l]=1;
     {const lf0=this.lifeB(me.comp);
       const cap=Math.min(L-6,me.plan.length>1?me.plan[1]-5:L,this.mr&&this.mr.max&&!me.mandOk?this.mr.max-1:L);
         /* [SRUL] 의무 피트 창 안에서만 더 끈다 */const tgt=Math.min(cap,l+Math.ceil(lf0*PIT_HOLD-me.age));
-      if(this.rules.career&&!me.dmg&&['S','M','H'].includes(me.comp)&&tgt-l>=2){const e=engOf(G);
+      if(this.rules.career&&!me.dmg&&['S','M','H'].includes(me.comp)&&tgt-l>=2){const e=me.eng;
         return {k:'pit',q:M('race.dec.pit.qHold',{eng:e.n,n:tgt-l,age:me.age,rejoin:this.rejoinTxt(rec,false)}),opts:tyreOpt('race.dec.pre.now').concat([{id:'stay',l:M('race.dec.pit.o.hold',{n:tgt-l})}]),recId:'stay',hold:tgt+1}}}
     return {k:'pit',q:M('race.dec.pit.q',{comp:COMP[rec].n,age:me.age,rejoin:this.rejoinTxt(rec,false)}),opts:tyreOpt('race.dec.pre.now').concat([{id:'stay',l:M('race.dec.pit.o.stay')+(this.mr&&this.mr.max&&!me.mandOk&&l>=this.mr.max-1?M('rule.dec.winStay'):'')}]),rec}}
   {const ahead=this.order[pos-2],behind=this.order[pos];
@@ -10538,7 +10687,7 @@ this.asked['sc'+l]=1;
     return {k:'am',q:M('race.dec.am.q',{n:me.amUsed+1,en:Math.round(me.en)}),opts:[{id:'now',l:M('race.dec.am.o.now')},{id:'later',l:M('race.dec.am.o.later')}]}}
   if(this.sys&&this.sys.fe&&!this.asked.en&&l>=Math.round(L*0.55)&&L-l>3){const need=100/L*0.965*(L-l);
     if(me.en<need-3){this.asked.en=1;
-    return {k:'en',q:M('race.dec.en.q',{eng:engOf(G).n,en:Math.round(me.en),need:Math.round(need)}),opts:[{id:'save',l:M('race.dec.en.o.save')},{id:'keep',l:M('race.dec.en.o.keep')}]}}}
+    return {k:'en',q:M('race.dec.en.q',{eng:me.eng.n,en:Math.round(me.en),need:Math.round(need)}),opts:[{id:'save',l:M('race.dec.en.o.save')},{id:'keep',l:M('race.dec.en.o.keep')}]}}}
   if(this.sys&&this.sys.traffic&&!this.sc&&l>3&&L-l>3&&l-(this.asked.trfL||-99)>=12&&R()<.25){this.asked.trfL=l;
     return {k:'trf',q:M('race.dec.trf.q'),opts:[{id:'bold',l:M('race.dec.trf.o.bold')},{id:'wait',l:M('race.dec.trf.o.wait')}]}}
   if(!this.live&&!this.asked.mode1&&l>=Math.round(L*0.3)){this.asked.mode1=1;
@@ -10590,12 +10739,12 @@ Race.prototype.rejoin=function(comp,sc){const me=this.me,tr=this.W.tr;
   const life=cm.life/tr.deg*tyLifeK(this.W);
   const old=cm.p+cm.d*tr.deg*me.age+(me.age>life?(me.age-life)*CLF.a+(me.age-life)*(me.age-life)*CLF.b:0);
   const gain=Math.max(0,old-nc.p);
-  const eff=1+al.filter(c=>c.time+((c.plan&&c.plan.length&&c.stops<=me.stops)?loss:0)<t).length;  // 아직 안 들어간 차들이 계획대로 서고 나면
-  return {pos:ah.length+1,eff,a:a?{n:a.call,g:+(t-a.time).toFixed(1)}:null,b:b?{n:b.call,g:+(b.time-t).toFixed(1)}:null,gain:+gain.toFixed(1)}};
+  const effN=1+al.filter(c=>c.time+((c.plan&&c.plan.length&&c.stops<=me.stops)?loss:0)<t).length;  // 아직 안 들어간 차들이 계획대로 서고 나면
+  return {pos:ah.length+1,eff:effN,a:a?{n:a.call,g:+(t-a.time).toFixed(1)}:null,b:b?{n:b.call,g:+(b.time-t).toFixed(1)}:null,gain:+gain.toFixed(1)}};
 Race.prototype.rejoinTxt=function(comp,sc){if(this.sim) return '';const r=this.rejoin(comp,sc);if(sc){r.a=null;r.b=null}  // SC 뒤에선 대열이 다시 붙으니 초 차이는 의미가 없다
-  const eff=r.eff<r.pos-1?M('race.rejoin.eff',{eff:r.eff}):'',gain=r.gain>=0.2?M('race.rejoin.gain',{gain:r.gain}):'';
+  const effS=r.eff<r.pos-1?M('race.rejoin.eff',{eff:r.eff}):'',gain=r.gain>=0.2?M('race.rejoin.gain',{gain:r.gain}):'';
   const ar=r.a&&r.b?M('race.rejoin.ab',{a:r.a.n,ag:r.a.g,b:r.b.n,bg:r.b.g}):r.a?M('race.rejoin.a',{a:r.a.n,ag:r.a.g}):r.b?M('race.rejoin.b',{b:r.b.n,bg:r.b.g}):'';
-  return M('race.rejoin',{pos:r.pos,eff,around:ar,gain})};
+  return M('race.rejoin',{pos:r.pos,eff:effS,around:ar,gain})};
 Race.prototype.replan=function(c){if(this.pit==='none') return;
   if(this.fu) return this.fuReplan(c,this.lap+1);   /* [SRUL] fuel */const L=this.laps,l=this.lap,lf=this.lifeB(c.comp,c),left=L-l,r=Math.max(3,lf-(c.age||0));
   c.plan=c.plan.filter(x=>x>l+2);
@@ -10707,7 +10856,7 @@ Race.prototype.decide=function(dec,choice){this.rk('d'+(this.dN=(this.dN||0)+1))
       d.bond.boss=clamp(d.bond.boss+5,0,100);
       d.bond.mate=clamp(d.bond.mate+6,0,100);
       d.rec.team_orders_obeyed=(d.rec.team_orders_obeyed||0)+1;
-      if(spGet(G,'orderFight')) d.mood=clamp(d.mood-1,0,4);
+      if(this.me.spOF) d.mood=clamp(d.mood-1,0,4);
       this.say('team_order',{other:this.mate.call})}
     else{d.bond.boss=clamp(d.bond.boss-8,0,100);
       d.bond.mate=clamp(d.bond.mate-6,0,100);
@@ -10810,7 +10959,7 @@ Race.prototype.mePit=function(comp,sc,unpl,keep,emg){const me=this.me,G=this.G,d
       if(a0&&!a0.dnf&&me.time-a0.time<loss+3) this.ucw={id:a0.id,stops:a0.stops,lap:this.lap,type:this.ocw?'o':'u'};
       this.ocw=0}
     const pi=this.lastPitInfo||{};
-    const e=engOf(G);
+    const e=me.eng;
     if(keep&&this.fu) this.say('radio_pit',{fallback:M('rule.fu.c.fo',{eng:e.n,t:(pi.t||0).toFixed(1),age:me.age})},pi.inc?2:1);else this.say('radio_pit',{fallback:M('race.c.decide.9',{v1:(pi.t||0).toFixed(2),v2:pi.inc==='slow'?M('race.c.decide.3')+(pi.extra||0).toFixed(1)+M('race.c.decide.4'):pi.inc==='unsafe'?M('race.c.decide.5'):pi.inc==='stack'?M('race.c.decide.6'):'',v3:COMP[comp].n,v4:st&&st.age?M('race.c.decide.7'):M('race.c.decide.8')})},pi.inc?2:1);
     if(pi.inc==='slow') d.bond.crew=clamp(d.bond.crew-2,0,100);else if(pi.t<PIT_BASE[G.season.tier]*0.95) d.bond.crew=clamp(d.bond.crew+1,0,100);};
 Race.prototype.setPace=function(v){v=clamp(Math.round(+v)||0,-1,1);
@@ -10858,7 +11007,7 @@ Race.prototype.kwInit=function(){const P=this.kwPath();
   c.comp=this.kwEst(q,c.id)+bias>0?'W':'M';
   c.used={[c.comp]:1};
   c.age=0}};   /* AI도 같은 판단: 그 팀 엔지니어 수준(makeEng 주니어 식 48 + (팀 품질 − 70) × 1.1)만큼 흔들린 예보 읽기 · 공격적인 성격은 슬릭 쪽 */
-Race.prototype.kwDec=function(){const e=engOf(this.G),L=this.laps,W=this.W,u=k=>(hash(this.seed+'|kwc|'+k)>>>0)/4294967296;
+Race.prototype.kwDec=function(){const e=this.me.eng,L=this.laps,W=this.W,u=k=>(hash(this.seed+'|kwc|'+k)>>>0)/4294967296;
   let c1,c2;
   if(W.weather==='start'){const n=Math.max(1,Math.round((0.65-0.3)/(this.dry||0.07)*(1+0.15*this.kwN('c1'))));
   c1=n>=L?M('rule.kt.wet'):M('rule.kt.dry',{n});
@@ -10880,7 +11029,7 @@ function decOdds(race,dec,n,only,opt){   /* opt(2026-11-17 [STRAT]): {dist:1} �
   if(typeof structuredClone!=='function'||!dec||!dec.opts||dec.opts.length<2||dec.k==='order'||race.pending!==dec) return null;
   const p0=race.order.indexOf(race.me)+1;const short=ODDS_W[dec.k];const rem=race.laps-race.lap+1;const H=short?Math.min(short,rem):rem;
   n=n||(short?(H<=6?32:24):dec.opts.length>=4?8:race.laps-race.lap>30?10:14);  // 2026-11-16 공방은 결과가 이진(넘었나)이라 표본을 늘렸다(16→24, 짧은 창 24→32) — 피트류는 공통 난수로 충분(정답 일치 73→94%)  // 4지선다 결승 시뮬은 8회(폰 CPU)
-  const e=engOf(race.G);const noise=Math.max(1,(100-(e.skill||60))/5);const res={};
+  const e=race.me.eng;const noise=Math.max(1,(100-(e.skill||60))/5);const res={};
   const tgt=dec.k==='def'||dec.def?race.order[p0]:(dec.k==='atk'||dec.k==='final')?race.order[p0-2]:null;
   const tid=tgt&&!tgt.dnf?tgt.id:null;  // 공방: 그 차를 넘었나/지켰나
   const H3=tid&&H>4?3:0;  // 공방: 3랩 안(지금 승부)과 창 끝(기다림의 보상)을 같이 보여 준다
@@ -10953,7 +11102,7 @@ function stratGoal(race){const G=race.G,S=G&&G.season,me=race.me;if(!S||!S.pts||
   const cars=race.cars.filter(c=>!c.dnf&&!c.me),byId=id=>cars.find(c=>c.id===id),pos=race.order.indexOf(me)+1,nm=c=>c.call||c.name;
   const S0=race.W.S0||{},tb=(race.rc&&race.rc.sprint?(S0.ptsSpr||(S0.pts||[]).map(x=>Math.round(x/3))):S0.pts)||[],pN=tb.filter(x=>x>0).length;
   const n=S.cal.length,done=S.cal.filter(r=>r.done).length,left=Math.max(1,n-done),pm=((S0.pts||[])[0]||25)+1,mx=left*pm*1.15;
-  const st=standings(G),mi=st.findIndex(x=>x.id==='me'),myP=S.pts.me||0,rec=()=>({w:(S.rh||{}).w||0,l:(S.rh||{}).l||0});
+  const st=race.gIn.st,mi=st.findIndex(x=>x.id==='me'),myP=S.pts.me||0,rec=()=>({w:(S.rh||{}).w||0,l:(S.rh||{}).l||0});
   if(done>=n*0.4&&mi>=0&&mi<=1&&st.length>1){const o=st[mi===0?1:0],oc=byId(o.id),d=myP-o.p;   // 1 타이틀: 시즌 40% 뒤 · 내가 1·2위 · 상대가 이 레이스에 있고 아직 열려 있다
     if(oc&&Math.abs(d)<=mx){if(d>=pm*1.6&&d>=mx*0.4) return {k:'lead',d,pN:pN||10};return {k:'title',id:oc.id,who:nm(oc),d}}}
   const rv=cars.find(c=>c.rival);
@@ -11081,12 +11230,7 @@ function callCost(R,dec,id){if(!R||!R.rules.career||R.sim||!dec) return;
   if(!c) return;
   const t=R.cst=R.cst||{pu:0,fat:0,trust:0,mate:0};
   for(const x in c) t[x]=(t[x]||0)+c[x]}
-function callApply(G,race){const t=race&&race.cst;if(!t||!race.rules.career||race.cstDone) return null;race.cstDone=1;const S=G.season,d=G.d;
-  if(t.pu&&S&&regOf(S.tier).pu){const p=puState(G);p.wear=Math.max(0,p.wear+t.pu)}
-  if(t.fat) d.energy=Math.max(0,(d.energy||0)-t.fat);
-  if(t.trust) d.trust=clamp((d.trust||0)+t.trust,-10,10);
-  if(t.mate&&S&&S.mate&&d.bond){mrelOf(G);d.bond.mate=clamp((d.bond.mate||0)+t.mate,0,100)}
-  return t}
+/* callApply는 systems/weekend로 옮김(노트 169) */
 /* ---- [WHY] 레이스 뒤 '왜'(2026-11-23, LEARNING_SPEC.md 1절) ----
    출발 직전 사본(whyPrep)을 같은 시드로 다시 돌려 순위 변화를 나눈다: 출발(내 반응 대 자동 출발) · 내 결정(엔지니어 콜 대비) · 실수(내 실수 판정을 끈 경우) · 나머지 = 페이스 · 전략 · 운.
    재현(기록한 결정 · 출발 입력 그대로)이 실제 결승과 다르면 나누지 않는다(err). 자리 이득은 + = 앞으로. 엔지니어 콜과 다르게 고른 결정은 그 하나만 엔지니어 콜로 바꿔 다시 돌린다 */
@@ -11383,7 +11527,7 @@ Race.prototype.fuMe=function(l){const me=this.me,L=this.laps;if(me.dnf) return n
   if(T-(l+1)>reach){const r2=T>L?this.fuReach(me):reach,nT=l+1+Math.max(0,r2);
     if(me.plan.length) me.plan[0]=nT;else me.plan=[nT];
     if(!this.sim&&this.fuSaid!==nT){this.fuSaid=nT;
-    this.say('fuel_short',{fallback:M('rule.fu.c.short',{eng:engOf(this.G).n,n:Math.max(0,r2)})},1)}}
+    this.say('fuel_short',{fallback:M('rule.fu.c.short',{eng:this.me.eng.n,n:Math.max(0,r2)})},1)}}
   return null};
 Race.prototype.fuTyO=function(cs,pre){const W=this.W;
   return cs.map(c=>{const s=setsLeft(W,c).sort((a,b)=>a.age-b.age)[0];
@@ -11392,7 +11536,7 @@ Race.prototype.fuScDec=function(l){const me=this.me,G=this.G,F=this.fu,L=this.la
   if(me.dnf||D<=1) return null;
   const r=this.fuScEng(me,D);
   if(!r.pit&&r.np>r.ns+1) return null;   // 코션 결정: 지금 넣으면 스톱이 둘 이상 늘면 물을 것도 없다
-  const wet=this.w>0.3,e=engOf(G),cs=wet?(this.aw?[]:['I','W']):(this.mr?this.mr.dry:['S','M','H']),opts=this.fuTyO(cs,'race.dec.pre.pit');let kp=null;
+  const wet=this.w>0.3,e=this.me.eng,cs=wet?(this.aw?[]:['I','W']):(this.mr?this.mr.dry:['S','M','H']),opts=this.fuTyO(cs,'race.dec.pre.pit');let kp=null;
   if(F.seq&&!wet&&!['I','W'].includes(me.comp)){kp=this.fuKeep(me,Math.min(D,Math.round(F.rn)));
     opts.unshift({id:'pitF',l:M('rule.fu.o.fuel',{age:me.age,tt:F.tt,pct:Math.round(100*(me.age+Math.min(D,Math.round(F.rn)))/Math.max(1,this.lifeB(me.comp)))})})}
   opts.push({id:'stay',l:M('race.dec.sc.o.stay')});
@@ -11401,7 +11545,7 @@ Race.prototype.fuScDec=function(l){const me=this.me,G=this.G,F=this.fu,L=this.la
   const rec=r.pit?(kp&&kp.keep?{rec:'F'}:{rec:rc}):{recId:'stay'};   /* 연료만 = pitF(rec 'F' — UI · 엔진 자동 결정이 rec로 읽는다) */
   const say=!r.pit?M('rule.fu.say.stay'):r.np<=r.ns?M('rule.fu.say.pitW'):M('rule.fu.say.pitX',{n:D});
   return Object.assign({k:'sc',q:M('rule.fu.dec.sc.q',{flag:M(this.flN&&this.flN.sc==='CAUTION'?'rule.fu.flag.c':'rule.fu.flag.sc'),fl:this.fuReach(me),np:r.np,ns:r.ns,nx:r.ns&&r.S?l+r.S.st[0]+1:'-',eng:e.n,say,rejoin:this.rejoinTxt(wet?'I':rc,true)}),opts,fuI:{ns:r.ns,np:r.np,d:r.d,fu:me.fu,age:me.age}},rec)};
-Race.prototype.fuPitDec=function(l){const me=this.me,G=this.G,F=this.fu,L=this.laps,W=this.W,D=L-l,e=engOf(G);
+Race.prototype.fuPitDec=function(l){const me=this.me,G=this.G,F=this.fu,L=this.laps,W=this.W,D=L-l,e=me.eng;
   if(me.dnf||D<=0) return null;
   const wet=this.w>0.3,rc=this.fuComp(me,l+1);   // 계획한 연료 스톱
   if(F.seq&&!wet&&!['I','W'].includes(me.comp)){const k=this.fuKeep(me,Math.min(D,Math.round(F.rn))),opts=this.fuTyO(['S','M','H'],'race.dec.pre.now');   // WEC: 타이어를 바꿀지는 규칙(대표 결정 감사 실패 — 갈리는 구간이 동전 던지기) · 바꿀 때 컴파운드가 갈리면 묻는다
@@ -11473,25 +11617,8 @@ function makeAI(ovr,age,rng){
 }
 // AI 성격(2026-11-16, 모든 레이서): 드라이버마다 성격 하나 — 능력치 모양(st: 합 0이라 평균 능력은 그대로) · 레이스 재능(tal) · 레이스 운영(공방 ovt/def · 실수 mis · 접촉 con · 모드 · 피트 타이밍 pit)이 성격을 따른다.
 // 고정 캐스트는 정해진 성격, 선대 · 초대 드라이버는 주행 성격(sty), 나머지는 id 해시. 예전 aiStats는 8개 능력을 id 해시로 ±90씩 따로 흩었다(모양 없음)
-const AI_PERS=i18nTbl('AI_PERS',{
- charger:{n:'',ic:'',d:'',st:{craft:70,mental:10,cons:-50,tyre:-30},tal:['late_braker','dive_bomb','midfield_brawl','slipstream','slingshot'],ovt:0.04,def:0,mis:1.2,con:1.3,pit:-1},
- wall:{n:'',ic:'',d:'',st:{craft:30,mental:50,cons:10,wet:-50,fit:-40},tal:['door_shut','defensive_wall','final_line'],ovt:-0.02,def:0.03,mis:1,con:1.15,pit:0},
- saver:{n:'',ic:'',d:'',st:{tyre:90,cons:10,craft:-50,mental:-50},tal:['tyre_friend','tyre_whisperer','tyre_alchemist','desert_heat'],ovt:0,def:0,mis:0.95,con:1,pit:3},
- qualy:{n:'',ic:'',d:'',st:{pace:20,tech:40,tyre:-40,craft:-20},tal:['front_runner','leader_aura','highspeed_nerve','one_more_lap'],ovt:0,def:-0.02,mis:1.1,con:1,pit:-1},
- metro:{n:'',ic:'',d:'',st:{cons:80,tech:20,craft:-50,wet:-50},tal:['steady_hands','tech_sector','undercut_artist','pit_entry'],ovt:-0.02,def:0.02,mis:0.75,con:0.9,pit:0},
- rain:{n:'',ic:'',d:'',st:{wet:110,tyre:-30,fit:-40,mental:-40},tal:['rain_lover','rain_master','storm_king','rain_god'],ovt:0,def:0,mis:1,con:1,pit:0},
- chancer:{n:'',ic:'',d:'',st:{mental:50,craft:40,cons:-50,tech:-40},tal:['clean_start','sc_hunter','restart_ambush','lights_out','comeback'],ovt:0.02,def:0,mis:1.05,con:1.1,pit:-2},
- grinder:{n:'',ic:'',d:'',st:{fit:90,mental:30,tech:-60,wet:-60},tal:['one_more_lap','last_lap_demon','desert_heat','door_shut'],ovt:0.01,def:0.01,mis:0.9,con:1,pit:0}});
-const CAST_PERS={miro:'qualy',charlotte:'metro',hangyeol:'wall',luna:'charger',legend:'wall',noa:'chancer'};
-const STY_PERS={pace:'qualy',craft:'charger',tyre:'saver',cons:'metro',wet:'rain',mental:'wall',fit:'grinder',tech:'metro'};
-const PERS_W=[['charger',17],['wall',12],['saver',14],['qualy',12],['metro',14],['rain',8],['chancer',12],['grinder',11]];
-function aiPersOf(a){if(!a) return 'metro';
-  if(a.pers&&AI_PERS[a.pers]) return a.pers;
-  if(a.id==='legend') return CAST_PERS.legend;
-  if(a.id==='noa') return CAST_PERS.noa;
-  if(a.id==='rival'&&a.arc&&CAST_PERS[a.arc]) return CAST_PERS[a.arc];
-  const sty=a.legacy&&a.legacy.sty;if(sty&&STY_PERS[sty]) return STY_PERS[sty];
-  let x=(hash('pers|'+a.id)%10000)/100;for(const [k,w] of PERS_W){x-=w;if(x<0) return k}return 'metro'}
+/* AI_PERS는 sim/race-core로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+/* CAST_PERS · STY_PERS · PERS_W · aiPersOf는 sim/race-core로 옮김(노트 169) */
 function aiStats(a){
   const st={};const r=mulberry(hash(a.id));const P=AI_PERS[aiPersOf(a)]||{st:{}};const k0=a.legacy?0.5:1;  // 선대 · 초대는 모양을 절반만(체급보다 느린 차가 되지 않게)
   for(const k of STATS){const u=r()*2-1;
@@ -11545,7 +11672,7 @@ const TLOAD={def:5,max:6,kw:{pace:0.78,quali:0.25,overtake:0.11,defend:0.13,star
   pPh:{start:0.06,early:0.2,mid:0.34,late:0.25,final:0.15,q:1},pChase:0.35,pDef:0.35,pTA:0.4,pMate:0.3,
   wx:{heavy:0.85,light:0.75,change:0.45,cloud:0.15,clear:0.05},qW:1};
 // 약점(neg) 재능은 장착하지 않는다 — 늘 듣는다(예전엔 엔지니어 · AI가 안 골라 약점이 사라졌다, ENGV 19)
-function talIsLoad(t){return !!t&&!t.neg&&(t.type==='race'||t.type==='quali')}
+/* talIsLoad는 sim/race-core로 옮김(노트 169) */
 function talPosP(cx,a,b){const sd=Math.max(1.5,cx.N/5),F=x=>1/(1+Math.exp(-1.7*(x-cx.posE)/sd));return Math.max(0,Math.min(1,F(b+0.5)-F(a-0.5)))}
 function talWhenP(w,cx){if(!w) return 1;let p=1;
   if(w.wet!=null) p*=w.wet?cx.wetP:1-cx.wetP;
@@ -11587,20 +11714,7 @@ function talPick(tal,cx,n,sig,key,CB){CB=CB||[];const ids=Object.keys(tal||{}).f
       for(let i=0;i<sel.length;i++){const t=sel.slice();t[i]=o;const v=tot(t);if(v>bv+1e-9){bv=v;best=t}}}
     if(!best) break;sel=best}
   return sel}
-function talFxOf(tal,ctx){const out={};
-  const trig=[];
-  for(const id in tal){const t=D.TAL[id];
-  if(!t||t.type!=='race') continue;
-  const lv=t.lv&&t.lv[Math.min(3,tal[id])-1];
-  if(!lv) continue;
-  if(t.when&&!whenOk(t.when,ctx)) continue;
-  let u=false;
-  for(const k in lv){const v=lv[k];
-  if(typeof v==='number'){out[k]=(out[k]||0)+v;
-  u=true}}
-  if(u&&t.when) trig.push(t)}
-  out._trig=trig;
-  return out}
+/* talFxOf는 sim/race-core로 옮김(노트 169) */
 
 /* ===== rules/cars ===== */
 
@@ -11614,31 +11728,16 @@ function partVal(G,t,k){if(k==='pu'||k==='ers'){const s=supOf(G,t);let v=s?s[k]:
 function carCats(G,t){return {power:partVal(G,t,'pu')*.72+partVal(G,t,'ers')*.28,df:partVal(G,t,'fw')*.3+partVal(G,t,'rw')*.25+partVal(G,t,'floor')*.45,mech:partVal(G,t,'susp')*.7+partVal(G,t,'gear')*.3,brake:partVal(G,t,'brake')}}
 const PROF_DEF={highspeed:{power:.42,df:.25,mech:.13,brake:.2},technical:{power:.15,df:.47,mech:.25,brake:.13},street:{power:.15,df:.33,mech:.32,brake:.2},mixed:{power:.28,df:.35,mech:.2,brake:.17},oval:{power:.6,df:.2,mech:.15,brake:.05}};
 const PROF_OVR={ita:{power:.55,df:.12,mech:.13,brake:.2},mon:{power:.05,df:.42,mech:.4,brake:.13},bel:{power:.4,df:.32,mech:.13,brake:.15},sgp:{power:.12,df:.38,mech:.28,brake:.22},aze:{power:.42,df:.16,mech:.18,brake:.24},lvg:{power:.48,df:.14,mech:.18,brake:.2},hun:{power:.1,df:.5,mech:.28,brake:.12},jpn:{power:.25,df:.47,mech:.18,brake:.1},gbr:{power:.3,df:.47,mech:.13,brake:.1},bhr:{power:.3,df:.25,mech:.2,brake:.25},can:{power:.35,df:.15,mech:.22,brake:.28},mex:{power:.3,df:.38,mech:.17,brake:.15},sau:{power:.4,df:.3,mech:.12,brake:.18},qat:{power:.25,df:.5,mech:.15,brake:.1},esp:{power:.22,df:.5,mech:.18,brake:.1},ned:{power:.15,df:.48,mech:.25,brake:.12},mia:{power:.32,df:.3,mech:.2,brake:.18}};
-function tagHas(tr,t){return !!(tr&&tr.tags&&tr.tags.includes(t))}
+/* tagHas는 infra/util로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
 // 서킷별 결승 페이스 프로필(2026-11-08): 결승 랩타임은 페이스 55% + 이 서킷이 요구하는 능력 45%(예선은 한 랩 속도라 페이스 중심 그대로).
 // 예전엔 모든 랩이 페이스 하나로 정해져 +80 페이스가 결승 +1.8위, 나머지 능력은 +0.0~0.4위(잡음 수준)였다 — 서킷마다 필요한 능력이 달라야 육성 방향이 갈린다.
-const SP_BASE={cons:.3,tyre:.25,craft:.25,fit:.2};
-const SP_ADD={street:{cons:.6,mental:.2},wall:{cons:.5,mental:.2},technical:{tech:.45,cons:.2},highspeed:{mental:.35,craft:.25},fast:{mental:.35,craft:.15},oval:{craft:.4,mental:.3},slip:{craft:.6},abr:{tyre:.8},brake:{cons:.3,tech:.25},phys:{fit:.9},hot:{fit:.5},pole:{mental:.3,cons:.2},alt:{fit:.4,tech:.25},mixed:{tyre:.2,tech:.2}};
-const SP_K=0.45;
+/* SP_BASE · SP_ADD · SP_K는 sim/race-core로 옮김(노트 169) */
 // [SDEM] 무대마다 다른 요구(2026-11-28 VARIANCE_REVIEW 5 B안 · 노트 117 — 사용자 결정 '훈련 B'): 규정 표 sp가 서킷 프로필에 더해진다 — 같은 서킷도 무대마다 바라는 능력치가 다르다.
 //   합을 1로 맞추므로 고르게 큰 드라이버는 그대로, 무대에 맞춘(어긋난) 드라이버가 득(실) — AI와 플레이어 같은 식. tier가 없으면 예전 그대로
-function statProf(tr,tier){const w=Object.assign({},SP_BASE);
-  const add=a=>{if(a) for(const k in a) w[k]=(w[k]||0)+a[k]};
-  tr=tr||{};
-  add(SP_ADD[tr.type]);
-  for(const t of (tr.tags||[])) add(SP_ADD[t]);
-  if(tr.hot) add(SP_ADD.hot);
-  if(tier) add(regOf(tier).sp);
-  let sm=0;
-  for(const k in w) sm+=w[k];
-  for(const k in w) w[k]/=sm;
-  return w}
+/* statProf는 sim/race-core로 옮김(노트 169) */
 // [SBAR] 무대 바(2026-11-28 훈련 B안 2단계 · 노트 119 — 사용자 결정 'Series stat bars'): 무대가 바라는 능력치(sp)가 그 무대 바(규정 표 bar) 아래면
 //   모자란 만큼 k배 더 손해 — 모든 차 같은 식(내 차 · AI). 바 위는 예전 그대로(직선)
-const SBAR={k:1};
-function statBar(tier){const r=regOf(tier);if(!r||!r.bar||!r.sp) return null;const o={};for(const k in r.sp) o[k]=r.bar;return o}
-function racePace(st,prof,bar){let v=st.pace*(1-SP_K);
-  for(const k in prof){let s=st[k]==null?st.pace:st[k];if(bar&&bar[k]!=null&&s<bar[k]) s-=SBAR.k*(bar[k]-s);v+=SP_K*prof[k]*s}return v}
+/* SBAR · statBar · racePace는 sim/race-core로 옮김(노트 169) */
 function keyStats(tr,tier){const p=statProf(tr,tier);
   return Object.keys(p).sort((a,b)=>p[b]-p[a]).slice(0,3).map(k=>({k,n:SLABEL[k],w:Math.round(p[k]*SP_K*100)}))}
 function profile(tid){const tr=D.series.C[tid]||{};return PROF_OVR[tid]||PROF_DEF[tr.type]||PROF_DEF.mixed}
@@ -11657,7 +11756,7 @@ function eraEdge(G,t,k){const T=((G.f1&&G.f1.teams)||[]).filter(x=>x.parts);if(!
 function regNew(G){return !!(G&&G.regChange)&&G.regChange===G.year-1}
 const TN={bhr:'hard',esp:'hard',gbr:'hard',jpn:'hard',qat:'hard',chn:'mid',mia:'mid',sau:'mid',ita:'mid',bel:'mid',ned:'mid',mex:'mid',usa:'mid',aus:'soft',mon:'softest',sgp:'soft',hun:'soft',can:'soft',lvg:'soft',aze:'soft',mad:'soft',aut:'soft',bra:'soft',abu:'soft'};
 const TNC={hard:['C1','C2','C3'],mid:['C2','C3','C4'],soft:['C3','C4','C5'],softest:['C4','C5','C6']};
-const TNE={hard:{p:.12,d:.82},mid:{p:0,d:1},soft:{p:-.1,d:1.15},softest:{p:-.2,d:1.3}};
+/* TNE는 sim/tyres로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
 /* ---- development (F1 only) ---- */
 function projFor(t,part){const cur=(t.parts||{})[part]||75;
   return {part,need:Math.round(6+Math.pow(Math.max(0,cur-60),1.6)*0.08+(part==='floor'?4:0)),prog:0,gain:Math.round((part==='floor'?rnd(1.6,4.4):rnd(1,3.2))*10)/10}}
@@ -11783,6 +11882,17 @@ function aiMarket(G){
   G.market=news.filter(x=>x.k!=='free').sort((a,b)=>b.ovr-a.ovr).slice(0,10);
   return G.market;
 }
+/* [층] systems/contracts에서 옮김(2026-12-01 노트 168 — 세계 규칙(AI 시장)이 쓰는 도우미는 그 층에) */
+function f2Take(G,a){if(G._runW) return;
+  const F=G.f2grad;
+  if(!F||!F.l||!F.l.length||F.y<G.year-1) return;
+  if((G.f1.drivers||[]).some(x=>x.id===F.l[0].id)){F.l.shift();
+  return f2Take(G,a)}
+  const g=F.l.shift();
+  Object.assign(a,{id:g.id,name:g.name,call:g.call,nat:g.nat,seed:g.seed,g:g.g,age:Math.max(a.age,(g.age||a.age)+1),f2g:{pos:g.pos,y:F.y}})}
+function abilRookie(G){const s=(G.f1&&G.f1.drivers||[]).filter(a=>a.team&&a.ovr!=null).map(a=>a.ovr).sort((x,y)=>x-y);
+  if(s.length<6) return rnd(700,800)+FAIR.f1r;
+  return s[Math.min(s.length-1,Math.floor(s.length*SRUL.abQ))]+rnd(-10,50)}
 /* [STF] 스태프 시장(2026-11-28 VARIANCE_REVIEW 3-4 · 노트 126): 팀마다 기술 이사(개발 속도 t.dev) · 수석 전략가(레이스 전략 t.strat) · 피트 책임(피트 스톱 t.pit).
    사람마다 등급 r · 숨은 잠재력 p · 나이 · 계약 cy · 국적 · 성향(proj — 성적보다 일으킬 팀을 친다). 시즌 끝(evolveF1World 끝) 시장 — 모든 팀(내 팀 포함) 같은 규칙:
    - 나이: 48세 전엔 잠재력 쪽으로 · 58세부터 내림 · 은퇴(67세 · 61세부터 해마다 22%).
@@ -11892,7 +12002,7 @@ function juniorTeams(tier){return (D.world.juniorTeams||[]).filter(t=>t.grp===ti
 function altTeams(tier){return (D.world.altTeams||[]).filter(t=>t.grp===tier)}
 function pickJunior(G,tier,cheap){const ts=juniorTeams(tier).slice().sort((a,b)=>a.cost-b.cost);
   return cheap?ts[Math.floor(ts.length*0.35)]||ts[0]:ts[ts.length-1]}
-const PIT_BASE={f1:2.3,f2:2.9,f3:3,fr:3.2,f4:3.4,kart:4,sf:6.5,indy:7,wec:28,fe:3,gt:30};
+/* PIT_BASE는 sim/race-core로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
 const TRANK={kart:0,f4:1,fr:2,f3:3,f2:4,f1:5,sf:5,indy:5,wec:5,fe:5,gt:5};
 // 시트 평가(2026-11-06): F1에서는 '차 대비 성적'·팀메이트·나이가 가치를 정한다. 예전엔 능력치·평판만으로 가치가 시트 기준선을 40~90 넘겨
 // 봇 136번의 F1 계약 시점에 시트를 잃은 적이 0번이었다(긴장 없음)
@@ -11910,6 +12020,12 @@ function f1Exp(rk){const E=FAIR.exp?FAIR.exp:F1_EXP;
 
 /* ===== rules/development ===== */
 
+/* 내 팀 효과 표(2026-12-01 노트 168 — 아래층은 위층을 모른다): 내 팀의 개발 속도 · 영향력 · 특성 · 의견 무게 · 시즌 시계. systems/contracts가 불러올 때 myFx로 채운다 */
+function myFxMiss(k){return ()=>{throw new Error('MY_FX not filled: '+k)}}
+const MY_FX={devMul:myFxMiss('devMul'),devGain:myFxMiss('devGain'),inf:myFxMiss('inf'),sp:myFxMiss('sp'),ccW:myFxMiss('ccW'),ix:myFxMiss('ix')};
+function myFx(o){Object.assign(MY_FX,o)}
+/* [층] systems/season-ops에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+const DEV_BIG=0.08;
 function atrFactor(G,t){const S=G.season;
   if(!S||!regOf(S.tier).top) return 1;
   const cs=Object.entries(S.cpts).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
@@ -11925,27 +12041,10 @@ function devVal(G,t,part){return devRel(G,part)/Math.max(1,devNeed(t,part))}
 function devShort(G,t){
   // [DEVCAT] 엔지니어 추천 = 일감 대비 남은 달력에서 가장 쓰일 부품 셋(예전: 가장 약한 부품 + 다음 5레이스 범주 — 둘째 칸이 함정이었다, 노트 88)
   return DEV_PARTS.slice().sort((a,b)=>devVal(G,t,b)-devVal(G,t,a)).slice(0,3)}
-function setDev(G,part,force,dir){const S=G.season;if(!S||!regOf(S.tier).top) return {ok:false};const t=f1Team(G,S.team.id);const m=devMode(G);
-  if(!force){if(m==='top') return {ok:false,why:'top'};if(m==='consult'&&!devShort(G,t).includes(part)) return {ok:false,why:'short'}}
-  if(t.proj&&t.proj.rw){const q=projFor(t,part);   /* [PKC] 되돌린 패키지를 다듬는 중 — 고른 부품은 그 뒤에 */
-    q.prog=t.projQ?t.projQ.prog*(force?0.7:0.4):0;q.byMe=1;q.mode=m;q.sug=t.proj.sug;q.dir=ddPick(G,t,part,dir,q);t.projQ=q;return {ok:true,q:1}}
-  const keep=t.proj?t.proj.prog*(force?0.7:0.4):0;
-  const sug=t.proj&&t.proj.sug;
-  t.proj=projFor(t,part);
-  t.proj.prog=keep;
-  t.proj.byMe=1;
-  t.proj.mode=m;
-  t.proj.sug=sug;
-  t.proj.dir=ddPick(G,t,part,dir,t.proj);   /* [DDIR] 고른 방향(없으면 엔지니어 추천) — 방향을 바꾸는 것도 다시 고르기(진행 40%만 남는다) */
-  return {ok:true}}
+/* setDev는 systems/contracts로 옮김(2026-12-01 노트 168 — 플레이어의 명령 · 계획은 시스템 층에 · ddPick · devShort는 여기서 아래로 부른다) */
 function ddPick(G,t,part,dir,pj){if(!DDIR.aero[part]) return 0;if(dir==='df'||dir==='lo') return dir;
   if(dir===0||dir==='bal') return 0;return devDir(G,t,part,pj.need,pj.prog)}
-function suggestDev(G,part){const S=G.season;if(!S||!regOf(S.tier).top) return {ok:false};const t=f1Team(G,S.team.id);const d=G.d;
-  if(t.proj&&t.proj.sug) return {ok:false,why:'once'};
-  const p=clamp(0.12+influence(G)/70+d.bond.eng/400,0.05,0.8);
-  if(R()<p){setDev(G,part,true);t.proj.sug=1;d.bond.eng=clamp(d.bond.eng+2,0,100);return {ok:true,accepted:true,p}}
-  if(t.proj) t.proj.sug=1;else{t.proj=projFor(t,DEV_PARTS.slice().sort((a,b)=>t.parts[a]-t.parts[b])[0]);t.proj.sug=1}
-  d.mood=clamp(d.mood-(R()<.4?1:0),0,4);return {ok:true,accepted:false,p}}
+/* suggestDev는 systems/contracts로 옮김(2026-12-01 노트 168 — 플레이어의 명령 · 계획은 시스템 층에) */
 /* [DDIR] 공력 패키지의 방향(2026-11-27 VARIANCE_REVIEW 3-3, ENGV 27 — 노트 115) — 모든 팀 같은 규칙:
    앞날개 · 뒷날개 · 바닥은 다운포스(느린 코너 +, 직선 −) · 균형 · 직선(저항 줄이기 — 직선 +, 느린 코너 −) 중 하나로 짓는다.
    몫: 다운포스 = 다운포스 범주 ×(1 + tr) · 직선(power) 범주 × −tr / 직선 = 다운포스 ×(1 − tr) · 직선 ×tr / 균형 = 다운포스 범주 ×1(예전 그대로) —
@@ -12039,7 +12138,7 @@ function devTick(G){
       rate=sp.now*rnd(.75,1.25)}else rate=(t.budget/100)*0.85*atrFactor(G,t)*rnd(.75,1.25)*(t.dev||1);   /* [CC] 상한 안 이번 시즌 개발비 × 팀 개발력 × 시설(ATR은 아래 — 프로젝트 부품의 공력 비중만큼) */
     /* 2026-11-27 VARIANCE_REVIEW 3-1: 독주하면 내 팀 내년 차 투자 −35%×독주 · 상위 팀 +60%×독주이던 숨은 고무줄(FAIRNESS가 끈 줄 알던 것 —
        내년 차 줄에만 남아 있었다)을 지웠다. 앞선 팀 견제는 ATR · 순위 싸움이 끝난 팀의 내년 차 전환(ccSplitTeam) — 모든 팀 같은 규칙 */
-    const dm=t.id===mine?devMyMul(G):faDevMul(G,t);t.dmul=+dm.toFixed(3);   /* [PKC] 다듬는 속도 어림(pkRate)이 쓴다 */
+    const dm=t.id===mine?MY_FX.devMul(G):faDevMul(G,t);t.dmul=+dm.toFixed(3);   /* [PKC] 다듬는 속도 어림(pkRate)이 쓴다 */
     rate*=dm;
     /* [DEVCAT] 팀 기본도 같은 값(예전 60% 가장 약한 부품) */
     if(!t.proj){const best=DEV_PARTS.slice().sort((a,b)=>devVal(G,t,b)-devVal(G,t,a));t.proj=projFor(t,R()<.6?best[0]:pick(DEV_PARTS));
@@ -12052,10 +12151,10 @@ function devTick(G){
       if(t.pk) pkResolve(G,null,t,mine?'fac':'std');   /* [PKC] 아직 트랙에 못 간 패키지가 있으면(출전 정지 등) 공장 읽기로 먼저 판정 */
       if(pj.rw){t.pk=Object.assign({},pj.rw,{c:pkDraw(t,1),rwN:(pj.rw.rwN||0)+1});   /* [PKC] 다듬은 판 — 흩어짐이 작다 · 하던 프로젝트로 돌아간다 */
         t.proj=t.projQ||null;t.projQ=null}
-      else{let inf=t.id===mine?influence(G):0;
-        if(t.id===mine&&pj.byMe) pj.gain=Math.round(pj.gain*(1+Math.max(0,inf-50)/150+spSum(G,'devGain'))*10)/10;
+      else{let inf=t.id===mine?MY_FX.inf(G):0;
+        if(t.id===mine&&pj.byMe) pj.gain=Math.round(pj.gain*(1+Math.max(0,inf-50)/150+MY_FX.sp(G,'devGain'))*10)/10;
         // 시즌 개발치: 업그레이드 패키지 하나 = 기대 차 +1.8~4.2점(랩당 0.06~0.15초), 8%는 대형 도약 ×2.2. 내 팀은 기술 피드백·엔지니어 유대·의견 반영이 크기를 가른다
-        let sdg=rnd(1.8,4.2)*(t.id===mine?devGainMul(G)*(pj.byMe?1+Math.max(0,inf-50)/150:1):1),big=false;
+        let sdg=rnd(1.8,4.2)*(t.id===mine?MY_FX.devGain(G)*(pj.byMe?1+Math.max(0,inf-50)/150:1):1),big=false;
         if(R()<DEV_BIG){sdg*=2.2;
           big=true}
         sdg=Math.round(sdg*10)/10;
@@ -12134,13 +12233,12 @@ function ccSplitTeam(G,t){const sty=teamSty(t.id),reg=ccRegNext(G),w=G.week||1;l
     const reach=left*Math.max(4,me.p/Math.max(1,done))*0.5;
     if(!((i>0&&L[i-1].p-me.p<reach)||(i<L.length-1&&me.p-L[i+1].p<reach))) x+=reg?0.15:0.18}}
   return clamp(x,0.05,0.9)}
-// 내 의견의 무게(드라이버 = 개발 방향 의견): 팀 내 영향력(influence — 계약 지위 넘버원 +12 · 세컨드 −12 포함) → 주도 1 · 협의 0.35~0.65 · 팀 결정 0.1~0.25
-function ccWeight(G){const m=devMode(G),inf=influence(G);return m==='lead'?1:m==='consult'?clamp(0.35+(inf-35)/100,0.35,0.65):clamp(0.1+inf/200,0.1,0.25)}
+/* ccWeight는 systems/contracts로 옮김(2026-12-01 노트 168 — 플레이어의 의견 무게 · 재정 화면 · 명령은 시스템 층에 · ccSplit은 MY_FX.ccW로 부른다) */
 function ccSplit(G,t){const x0=ccSplitTeam(G,t);
   const S=G.season,r=G.ccReq;
   if(!S||!regOf(S.tier).top||t.id!==S.team.id||!r||r.y!==G.year||!r.v) return x0;
   const xr=r.v<0?0.03:(ccRegNext(G)?0.9:0.6);
-  return clamp(x0+(xr-x0)*ccWeight(G),0.03,0.9)}
+  return clamp(x0+(xr-x0)*MY_FX.ccW(G),0.03,0.9)}
 function ccMake(G,t,y,w){const pos=ccPrev(G,t.id),sup=supOf(G,t),works=!!(sup&&sup.works===t.id),idx=t.budget||75,sty=teamSty(t.id);
   const pz=ccPrize(pos),sp=+(CC.sp0+(idx-60)*CC.spK+(6-pos)*CC.spP).toFixed(1),mf=works?CC.mf:0,inc=+(pz+sp+mf).toFixed(1);
   const pu=works?0:CC.puFee,cap=ccCap(G),free=inc-pu-CC.ovh;
@@ -12199,20 +12297,7 @@ function ccRaceCost(G,race,out){const S=G.season;let me=0,mate=0;
 function ccPuDev(G,s){const T=G.f1.teams.filter(t=>t.sup===s.id),wt=s.works?f1Team(G,s.works):null,cu=T.filter(t=>t.id!==s.works).length;
   const base=+(PS.mf0+(((wt&&wt.budget)||75)-60)*PS.mfK).toFixed(1),M=+(base+CC.puFee*cu).toFixed(1),rel=s.ps&&s.ps.y===G.year?s.ps.rel||0:0,spend=Math.min(M,CC.puCap+rel);
   return {cap:CC.puCap,works:s.works||null,customers:cu,fee:CC.puFee,base,M,rel,spend,mF:+Math.pow(clamp(spend/CC.puCap,0.5,1.1),0.75).toFixed(3)}}   // [PUSPEC] 제조사 PU 개발비(상한 $130M — 2026 재정 규정 E): 제조사 기본(워크스 팀 예산 지표 — 가정) + 고객 공급비 수입 · ADUO 예산 상한 완화 → 사양 업그레이드 크기 · 제작 기간 · 시즌 사이 개발(psMF)
-// 화면용(읽기만 — 재정이 없으면 만든다): 지금 순위 · 그 순위 상금 · 올해 재정 · 내년 차 몫(팀 정책 · 내 의견 반영) · ATR
-function ccInfo(G){if(!ccOn(G)) return null;
-  const S=G.season;
-  if(!S||!regOf(S.tier).top) return null;
-  const t=f1Team(G,S.team.id);
-  if(!t) return null;
-  const f=ccFin(G,t),L=ccStand(G),me=L.find(x=>x.id===t.id),ap=ccAtrPos(G,t);
-  return {pos:me.pos,pts:me.p,started:S.cal.some(r=>r.done),prizeNow:ccPrize(me.pos),prev:f.pos,pz:f.pz,sp:f.sp,mf:f.mf,inc:f.inc,pu:f.pu,ovh:f.ovh,fac:f.fac,cap:f.cap,C:f.C,ops:f.ops,dv:f.dv,sN:+f.sN.toFixed(1),sX:+f.sX.toFixed(1),cr:+f.cr.toFixed(1),crMe:f.crMe,crMate:f.crMate,
-    left:+Math.max(0,f.dv-f.sN-f.sX-f.cr).toFixed(1),capped:f.C>=f.cap-0.05,x:ccSplit(G,t),x0:ccSplitTeam(G,t),req:(G.ccReq&&G.ccReq.y===G.year)?G.ccReq.v:0,w:ccWeight(G),atr:ccAtr(ap),atrPos:ap,half2:(G.week||1)>=CC.mid,reg:ccRegNext(G),facLv:Math.round(t.fac==null?ccFac0(t):t.fac),works:f.mf>0,nxL:t.nxL&&t.nxL.y===G.year-1?t.nxL.g:null}}
-function ccSetDir(G,v){const S=G.season;
-  if(!ccOn(G)||!S||!regOf(S.tier).top) return {ok:false};
-  v=v<0?-1:v>0?1:0;
-  G.ccReq={y:G.year,v};
-  return {ok:true,w:ccWeight(G),x:ccSplit(G,f1Team(G,S.team.id))}}
+/* ccInfo · ccSetDir는 systems/contracts로 옮김(2026-12-01 노트 168 — 플레이어의 의견 무게 · 재정 화면 · 명령은 시스템 층에) */
 
 /* ===== rules/power-unit ===== */
 
@@ -12223,25 +12308,15 @@ function puState(G){if(!G.pu||G.pu.year!==G.year){G.pu={year:G.year,used:1,wear:
   G.pu.al0=Math.max(G.pu.allowed||PU_ALLOWED,PU_ALLOWED)}
   G.pu.allowed=Math.max(puAllowed(G),G.pu.al0||0)}
   return G.pu}   // [SR] 새 규정 전에 만든 세이브(v 없음)는 그 해 허용을 예전대로(al0) — 시즌 도중 갑자기 강등을 받지 않게, 다음 해부터 새 규정
-function newPU(G){const p=puState(G);
-  const dead=p.wear>=99;
-  p.used++;
-  p.wear=0;
-  if(dead) p.lost=(p.lost||0)+1;
-  const S=G.season,nr=S&&nextRace(G);
-  if(nr) (p.ch=p.ch||[]).push(S.cal.indexOf(nr));
-  if(psOn(G)&&S&&!!regOf(S.tier).pu){const k0=p.sk|0;
-  p.sk=psAt(G,S.team.id,nr?S.cal.indexOf(nr):puIx(G));
-  if(p.sk>k0) p.skN=(p.skN||0)+1}
-  return puPen(p.used,p.allowed)}   // [PUSPEC] 새 유닛 = 지금 나온 가장 새 사양(새 하드웨어 — 예전 유닛은 예전 사양)   // [PUPLAN] ch = 교체한 라운드(계획과 어긋났나) · lost = 고장으로 잃은 유닛 수(계획 다시 보기)
+/* newPU는 systems/season-ops [PUPLAN]으로 옮김(2026-12-01 노트 168 — 플레이어의 명령 · 계획은 시스템 층에) */
 /* ---- [SR] 시즌 자원 — 파워유닛 시즌 운영(2026-11-19 시제품, SEASON_RESOURCE.md). 스위치 C.srTune({on:1}) — 꺼지면 예전 그대로 ----
    마모 → 랩당 출력 손실 SR.lk×max(0,w−w0)^ex × 서킷 출력 민감도(srPow) · 마모 → 신뢰성 −fk×max(0,w−f0)² · 기계 고장 리타이어면 그 유닛은 끝 · 엔진 모드 효과도 민감도만큼.
    2026-11-20 실제 규정 기반(사용자): 마모 = 주말의 모든 주행 거리(연습 · 예선 · 스프린트 · 결승 — 훈련 주는 없음) — 내 차와 AI가 같은 함수(srMiles · srRaceWear) · 정상 주말 한 번 ≈ 1.0 ·
    수명 끝 SR.eol = 6주말(24라운드 ÷ 4기): w0 · f0 · lk · fk는 예전 5주말 눈금 그대로이고 srW()가 마모를 그 눈금으로 바꾼다(식은 그대로, 눈금만 6주말로) ·
    허용 개수 puAllowed(G): 2026년 4기(새 파워유닛 규정 첫해 3+1) · 2027년부터 3기, 연도 = SR.y0 + G.year(커리어 첫해 = 2026) · 넘으면 첫 기 그리드 −10 · 그 뒤 기마다 −5 ·
    한 주말 강등 합이 15계단을 넘으면 맨 뒤 출발(qualiFinish) */
-const SR={lk:0.035,w0:2,ex:1.3,fk:4,f0:3,eol:6,ask:3.6,pw:{power:1.5,street:0.5,tech:0.7},ai:1,rd:0.42,fp:{setup:0.42,long:0.55,quali:0.3,rest:0.08},fpA:0.42,fpV:0.15,y0:2025,al:[[2026,4],[9999,3]],back:15};   /* lk 0.07은 '자주 바꾸고 강등 먹기'가 최선이 됐다(측정) · ask = 교체를 묻기 시작하는 마모(0.6 × eol) · rd = 결승 거리 한 번의 마모(정상 주말 = 연습 약 1.27 + 예선 약 0.25 + 결승 1 = 결승 거리 약 2.5배 → 약 1.05, 스프린트 주말 약 0.92 — 0.40이면 6주말 마모가 딱 6이라 7주말째를 달리는 일이 잦아 고장이 늘었다) · fp = 연습 세션 하나의 주행(결승 거리 배수, 내 프로그램별) · fpA = AI 연습 주행(±fpV, 팀 · 해 해시) */
-function srW(w){return w*5/SR.eol}   // 예전 5주말 눈금 — 손실 · 고장 식이 쓰는 값
+/* SR는 sim/race-core로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+/* srW는 sim/tyres로 옮김(2026-12-01 노트 168 — 아래층이 쓰는 순수 도우미는 그 층에) */
 function srDue(w){return w>SR.eol}   // 엔지니어 규칙: 수명 끝을 넘으면 교체(내 차 자동 진행 · AI가 같은 규칙)
 function puAllowed(G){const y=SR.y0+((G&&G.year)||1);for(const [t,n] of SR.al) if(y<=t) return n;return 3}
 function puPen(used,al){if(used<=al) return 0;return used-al===1?10:5}   // 실제 규정: 첫 초과 10계단 · 그 뒤 기마다 5계단
@@ -12275,7 +12350,7 @@ function srRaceWear(G,W,race,c){const tr=W.tr,rc=race.rc,lc=c.dnf?Math.max(0,(c.
 function srAiOn(G){return !!(SR.ai&&G&&G.season&&!!regOf(G.season.tier).pu&&!G.cup&&!G.dailyKey&&!G.proG)}
 function srAiPU(G,a){if(!a.pu||a.pu.y!==G.year) a.pu={y:G.year,used:1,wear:0};return a.pu}
 function srAiWeek(G,W){if(!srAiOn(G)) return;
-  const pen={},log=[],al=puAllowed(G),ps=psOn(G);
+  const pen={},aiLog=[],al=puAllowed(G),ps=psOn(G);
   for(const a of G.season.field){if(!a||!a.id) continue;
   const p=srAiPU(G,a);
   if(!srDue(p.wear)) continue;
@@ -12286,9 +12361,9 @@ function srAiWeek(G,W){if(!srAiOn(G)) return;
   if(ps){const k0=p.sk|0;
   p.sk=psAt(G,a.team,(W.round||1)-1);
   if(p.sk>k0) e.sk=p.sk}
-  log.push(e);
+  aiLog.push(e);
   if(n) pen[a.id]=n}   /* [PUSPEC] AI = 엔지니어 규칙(수명 끝에 바꿀 때 지금 나온 가장 새 사양) */
-  if(log.length) W.aiPU=log;if(Object.keys(pen).length) W.aiPen=pen}
+  if(aiLog.length) W.aiPU=aiLog;if(Object.keys(pen).length) W.aiPen=pen}
 function srAiWear(G,W,race){if(!srAiOn(G)||!race.rules.career) return;
   for(const c of race.cars){if(c.me||!c.ai||!c.ai.id) continue;
   const p=srAiPU(G,c.ai);
@@ -12301,14 +12376,8 @@ function srAiInit(R,G,tr){if(!srAiOn(G)) return;
   const w=srW(p.wear),l=SR.lk*Math.pow(Math.max(0,w-SR.w0),SR.ex)*pw,f=SR.fk*Math.pow(Math.max(0,w-SR.f0),2);
   if(l>0) c.srL=l;
   if(f>0) c.srF=f}}
-function puIx(G,W){const S=G&&G.season;if(W&&W.round) return W.round-1;const nr=S&&nextRace(G);return nr?S.cal.indexOf(nr):(S?S.cal.length:0)}
-// 이번 주말의 계획 결정: chg 교체(k 2 강제 · 1 계획) · mode 엔진 모드(교체 뒤 마모 기준) · fp 연습 프로그램(정상 주말, 롱런 대신 쉬기면 PUP.fps — 아니면 null = 기본)
-function srPlanWeek(G,W){const S=G.season,pl=puPlanCur(G);
-  if(!S||!regOf(S.tier).pu) return {chg:false,k:0,mode:0,fp:null,pl,pw:1};
-  const p=puState(G),pw=srPow(W&&W.tr);
-  const i=puIx(G,W),k=puDecide(pl,i,p.wear,psNewer(G,i));return {chg:k>0,k,mode:puModeOf(pl,pw,k?0:p.wear),fp:pl.fp&&W&&W.fpTotal>1?PUP.fps:null,pl,pw}}
-// 레이스 직전 엔진 모드(교체는 이미 끝남 — 지금 유닛 마모 기준): ui 엔진 모드 질문의 기본값 · 이어하기에서 엔지니어가 잇는 레이스
-function srPlanMode(G,W){return puModeOf(puPlanCur(G),srPow(W&&W.tr),puState(G).wear)}
+/* puIx는 systems/season-ops [PUPLAN]으로 옮김(2026-12-01 노트 168 — 플레이어의 시즌 시계 · 파워유닛 정보는 시스템 층에 · psTick은 MY_FX.ix로 부른다) */
+/* srPlanWeek · srPlanMode는 systems/season-ops [PUPLAN]으로 옮김(2026-12-01 노트 168 — 플레이어의 명령 · 계획은 시스템 층에) */
 /* ---- [PUSPEC] 파워유닛 사양 업그레이드(2026-11-20, SEASON_RESOURCE.md '## 파워유닛 사양 업그레이드' — 사용자: "실제 레이싱에서 파워유닛 교체는 같은 유닛이 아니라 업그레이드 후 업그레이드 유닛으로 교체")
    실제 규정(2026 F1 기술 규정 부록 C5 4.3조 ADUO · formula1.com 'What is F1's ADUO engine upgrade system' · raceteq.com 'ADUO explained' 2026-06 · FIA 2026 ADUO 결과 발표):
    ① 제조사는 시즌 전에 파워유닛을 공인(2026: 3월 1일)하고 그 뒤로는 동결 — ADUO(추가 개발 · 업그레이드 기회)만 예외(FIA 신뢰성 · 안전 수정은 다루지 않음).
@@ -12329,7 +12398,7 @@ function psH(k){return (hash('ps|'+k)%100003)/100003}
 function psSK(G){return G&&G.seed!=null?G.seed:'x'}
 function psQ(G,s){return PS.q[0]+(PS.q[1]-PS.q[0])*psH(psSK(G)+'|q|'+s.id)}
 function psRel(d){for(const [t,v] of PS.rel) if(d>=t) return v;return 0}
-function psL(k){return String.fromCharCode(65+clamp(k|0,0,25))}   // 사양 글자 A · B · C …
+/* psL는 infra/util로 옮김(2026-12-01 노트 168 — 아래층이 쓰는 순수 도우미는 그 층에) */
 function psNew(y){return {y,L:[{g:0,r:0}],up:[],E:0,Enx:0,nx:[],late:0,rel:0,ck:0,d:[],sch:0,an:0}}   // L = 사양(도착 순 · g = 공인 사양 A 대비 pu 점수 누적 · r = 쓸 수 있는 첫 라운드 S.cal 인덱스) · up = 지난해 받은 '내년' 몫(달력을 알면 L로) · E/Enx = 올해/내년 ADUO 몫 · late = 시즌 안에 못 들어온 몫(공인에 넣음)
 function psCps(n){const o=[];
   for(const x of PS.cp){let v=Math.max(1,Math.round(x*n/PS.cpN));
@@ -12392,7 +12461,7 @@ function psTick(G){if(!psOn(G)) return;
   const dn=S.cal.filter(r=>r.done).length,cps=psCps(S.cal.length);
   for(let k=0;k<cps.length;k++){if(dn<cps[k]) break;if(P.some(p=>p.ck===k)) psCheck(G,S,k,cps[k])}
   const s=psMine(G),p=s&&s.ps;
-  if(p&&p.y===G.year){const i=puIx(G);
+  if(p&&p.y===G.year){const i=MY_FX.ix(G);
     for(let j=p.an+1;j<p.L.length;j++){if(p.L[j].r>i) break;
     p.an=j;
     psNews(G,{k:'arr',s:s.id,j,r:p.L[j].r})}}}
@@ -12419,18 +12488,18 @@ function psYearEnd(G,reg){const sups=G.f1.sups||[];
   if(!sups.length||sups.some(s=>s.ps&&s.ps.y>G.year)) return;
   const P=sups.map(s=>psSup(G,s));
   const real=P.some(p=>p.ck>0);
-  const eff=sups.map((s,i)=>{const p=P[i];
+  const pe=sups.map((s,i)=>{const p=P[i];
     return s.pu+psGain(p,p.L.length-1)+p.late+p.up.reduce((a,u,j)=>a+psUpDg(G,s,p,j),0)});   /* 지난해 '내년' 몫이 아직 일정에 없으면(F1에 없던 해) 시즌 초에 들어온 것으로 */
-  if(!real){const v=sups.map((s,i)=>eff[i]*PS.pk+s.ers*(1-PS.pk)),best=Math.max(...v);
+  if(!real){const v=sups.map((s,i)=>pe[i]*PS.pk+s.ers*(1-PS.pk)),best=Math.max(...v);
     sups.forEach((s,i)=>{const p=P[i],d=+((best-v[i])*PS.K).toFixed(2);
     p.d.push(d);
     const N=d>=4?2:d>=2?1:0;
     if(!N) return;
     p.E=p.Enx=N;
     p.rel=psRel(d);
-    for(let j=0;j<N;j++){eff[i]+=psStep(G,s,d,N,G.year+'|v|'+j);const key=G.year+'|vn|'+j;p.nx.push({k:key,bw:psBuild(G,s,key)+j*PS.gap2})}})}
+    for(let j=0;j<N;j++){pe[i]+=psStep(G,s,d,N,G.year+'|v|'+j);const key=G.year+'|vn|'+j;p.nx.push({k:key,bw:psBuild(G,s,key)+j*PS.gap2})}})}
   const avg=a=>a.reduce((x,y)=>x+y,0)/Math.max(1,a.length),m0=avg(sups.map(s=>s.pu)),e0=avg(sups.map(s=>s.ers));
-  const raw=sups.map((s,i)=>eff[i]+PS.dv*psMF(G,s)*psQ(G,s)*clamp(1+(PS.ref-eff[i])/PS.hs,PS.hd[0],PS.hd[1])+PS.dn*(2*psH(psSK(G)+'|dv|'+s.id+'|'+G.year)-1));
+  const raw=sups.map((s,i)=>pe[i]+PS.dv*psMF(G,s)*psQ(G,s)*clamp(1+(PS.ref-pe[i])/PS.hs,PS.hd[0],PS.hd[1])+PS.dn*(2*psH(psSK(G)+'|dv|'+s.id+'|'+G.year)-1));
   const rawE=sups.map(s=>s.ers+PS.dvE*psQ(G,s)*clamp(1+(PS.ref-s.ers)/PS.hs,PS.hd[0],PS.hd[1])+PS.dn*(2*psH(psSK(G)+'|de|'+s.id+'|'+G.year)-1));
   if(reg){const mr=avg(raw),me=avg(rawE);
     sups.forEach((s,i)=>{raw[i]=mr+(raw[i]-mr)*PS.regKeep+PS.regN*(2*psH(psSK(G)+'|rg|'+s.id+'|'+G.year)-1);
@@ -12444,17 +12513,7 @@ function psYearEnd(G,reg){const sups=G.f1.sups||[];
     n.pd=p.d.slice();
     n.pE=p.E;
     s.ps=n})}
-// 화면용(읽기만): 내 공급사 · 장착 사양 · 가장 새 사양 · 발표된 다음 사양 · ADUO 판정 · 이 서킷에서 새 사양이 주는 랩당 초
-function psInfo(G,rid){const p=psMineSt(G);
-  if(!p) return null;
-  const s=psMine(G),i=puIx(G),u=G.pu&&G.pu.year===G.year?G.pu:null,sk=u?(u.sk|0):0,la=psLatest(p,i);
-  let nx=null;
-  for(let j=la+1;j<p.L.length;j++){nx={j,r:p.L[j].r};
-  break}
-  rid=rid||(G.season.cal[i]||{}).rid;
-  return {sup:s.id,sn:s.n,sk,la,nx,n:p.L.length-1,d:p.d.slice(),E:p.E,Enx:p.Enx,rel:p.rel,late:p.late,sec:rid?psSec(rid,psGain(p,la)-psGain(p,sk)):0,secN:nx&&rid?psSec(rid,psGain(p,nx.j)-psGain(p,sk)):0,L:p.L.map(x=>({g:x.g,r:x.r}))}}
-// 사양 소식 수(계획 다시 보기): 발표된 업그레이드 + 도착한 업그레이드 — 늘면 'spec'
-function psEv(G){const p=psMineSt(G);if(!p) return 0;const i=puIx(G);let n=0;for(let j=1;j<p.L.length;j++) n+=1+(p.L[j].r<=i?1:0);return n}
+/* psInfo · psEv는 systems/season-ops [PUPLAN]으로 옮김(2026-12-01 노트 168 — 플레이어의 시즌 시계 · 파워유닛 정보는 시스템 층에) */
 function puSpecTune(o){if(o) for(const k in o) if(k in PS) PS[k]=o[k];return JSON.parse(JSON.stringify(PS))}
 
 /* ===== rules/engineers ===== */
@@ -12482,16 +12541,8 @@ const ENG_TRAIT=i18nTbl('ENG_TRAIT',{sponge:{n:'',d:''},nervous:{n:'',d:''},geni
 
 /* [SRUL] 이탈리아 F4: 예선 베스트 · 두 번째 · 세 번째 랩 = 레이스 1 · 2 · 3 그리드 · 스페인: 예선 1(베스트 · 두 번째) + 예선 2 · 일본: 두 레이스 — 영국은 예전 그대로(레이스 2 리버스) */
 const F4FMT={f4_it:'it',f4_es:'es',f4_jp:'jp'};
-const SF_LAPS={jpn:31,fuji:41,motegi:37,sugo:53,autop:42,okay:51};   /* [SRUL] 슈퍼 포뮬러 실제 레이스 랩 수(2026) */
-function raceLaps(G,W,rc){const S=G.season,S0=W.S0,tr=W.tr;
-  if(rc&&rc.laps) return rc.laps;   /* 모드가 정한 랩 수(주간 컵 절반 거리 — 레이스 · 계획 · AI 전략이 같은 값) */
-  /* 레이스 랩 수(레이스 · 자동 진행 · 전략 화면이 같은 값 — 2026-11-21: 예전엔 전략 화면 · 자동 진행이 따로 셈해 SF · GT · 인디 계획 랩이 실제 레이스와 달랐다) */
-  const regT=regOf(S.tier);let laps=regT.gpDist?tr.laps:(S0.laps||Math.min(tr.laps,40));
-  if(rc&&rc.sprint) laps=Math.max(8,Math.round(laps*(regT.sprF||0.75)));   /* [SRUL] F3 스프린트 40분 : 피처 45분 · 카트 히트 13랩 : 결승 25랩 */
-  /* [SRUL] SF 실제 랩 수 · GT 60분 */
-  if(regT.len) laps=regT.len==='time'?((regT.lenTab&&SF_LAPS[tr.id])||clamp(Math.round(regT.lenS/tr.lap),20,60)):Math.min(tr.laps,tr.endurance?72:60);
-  return laps}
-const JEWEL={indy500:{n:33,roll:3},lemans:{add:4,mech:4}};   /* [SRUL] jewel: 큰 대회(2026-11-22, CAREER_REVIEW.md 10장) — 인디 500은 원오프 출전으로 33대(실제 규정 출발 33대) · 르망 24시는 하이퍼카 원오프 4대 + 24시간 기계 고장 4배(모든 차 — 내 리타이어 약 6 → 12%). 원오프는 상위 팀 세 곳의 추가 차 · 그 시리즈 필드 상위권 실력(베테랑 · 전 F1) · 챔피언십 점수 없음 */   /* [SRUL] 인디 500은 세 줄 롤링 스타트(33대 = 11줄 × 3, 노트 100) */
+/* SF_LAPS · raceLaps는 sim/race-core로 옮김(노트 169) */
+/* JEWEL는 sim/race-core로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
 function jewelEntries(G,W){const S=G.season;if(!S||!regOf(S.tier).jewel) return;const J=JEWEL[W.rid];if(!J) return;
   const f=S.field.filter(a=>a.ovr!=null).map(a=>a.ovr).sort((a,b)=>b-a);
   const top=f.length?f.slice(0,5).reduce((s,x)=>s+x,0)/Math.min(5,f.length):700;
@@ -12504,7 +12555,7 @@ function jewelEntries(G,W){const S=G.season;if(!S||!regOf(S.tier).jewel) return;
     a.oneOff=1;
     W.extra.push(a)}}
 /* [SRUL] 시리즈 규정(2026-11-21, JUNIOR_RULES.md — 실제 2026 규정에 맞춤): 카트 SLOW 절차 · 롤링 스타트 · F4 · FR 형식 · F2 · F3 DRS · F2 · SF · GT · 인디 의무 피트 · 인디 · WEC · GT 피트 닫힘 · 푸시 투 패스(모든 차) · 포뮬러 E 전천후 타이어 · SF 녹아웃 예선 · 레이스 길이 — 끄기 C.sruleTune({on:0}) · 항목별 */
-const SRUL={seatK:0.85,f3direct:0.02,abQ:0.13,abW:80,abY:8,abYM:24,rp:[0.45,0.15,0.025,0.125,1,0.10,0.08],tsP:0.3,tsW:0.5,tsCap:[-12,20],cuEx:[-3,0.048],tsRes:0,tsAcad:8,amNew:0.4,amP6:0.2,amF1:0.2,mkA:24,mkY:6,mkYM:24,mkR:[30,18,8,0,-10,10,10,8],mkAiRb:40,mkVetRb:25,mkVet:0,mkN:12,mkPK:1.5,mkInc:0,mkRes:30,aiSh2:{f2:15,sf:170,fe:175,gt:220,indy:-20,wec:-20},kwDr:[0.02,0.085],kwSh:0.35,kwMid:0.6,awK:2.5,aiShF:{indy:140,wec:100}};   /* kwet: 카트 웨트 레이스 타이어 콜(그리드에서 슬릭/웨트 — 한 번 고르면 끝까지) */   /* dist = 레이스 길이 묶음(f3spr F3 스프린트 · kheat 카트 히트 · sfLaps SF 랩 수 · gtLaps GT 60분) */
+/* SRUL는 sim/race-core로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
 /* [TLOAD] 2026-11-24 aiSh2 sf · fe · gt · indy · wec와 aiShF indy · wec를 +20: 장착 칸(5)으로 다른 시리즈 AI의 재능 몫이 줄어 그 시리즈가 쉬워졌다
    (앵커 a8616ef 대비 사람 봇 다른 시리즈 타이틀/시즌 138% · 우승/시즌 131%) → +20에서 81% · 85%, 기준 봇 우승/시즌 120%(± 1.2 표준오차) — 노트 90 */
 function sruleTune(o){Object.assign(SRUL,o||{});FAS={};return Object.assign({},SRUL)}
@@ -12514,23 +12565,19 @@ function sruleTune(o){Object.assign(SRUL,o||{});FAS={};return Object.assign({},S
 /* [SRUL] feAM — 포뮬러 E 공정한 필드(2026-11-22): 예전엔 에너지 한도와 어택 모드가 내 차에만 있었다(AI는 에너지 걱정 없이 밀고, 어택 모드는 나만 — 한 번에 순 +0.9초).
    켜면 모든 차가 에너지 100%로 출발해 같은 식으로 쓰고(밀기 +18% · 어택 모드 +4%, 바닥나면 랩당 +1.6초), 어택 모드를 두 번(의무) 쓴다 — 활성화 구간 0.8초 손해 · 4랩 동안 랩당 −0.42초.
    AI · 엔지니어는 같은 규칙(feAmRule): 쓸 수 있으면(1회 22% · 2회 50% 뒤, SC · VSC 아님) 쓰되 바로 앞 2초 안의 차가 어택 모드 중이면 기다린다. 남은 랩이 모자라면 의무 사용 */
-const FEAM={cost:0.8,dt:0.42,laps:4};
-function feAmRule(c,R){const L=R.laps,l=R.lap,left=L-l;
-  if(c.amUsed>=2||c.amLaps>0||left<=1) return false;
-  if(left<=FEAM.laps*(2-c.amUsed)+1) return true;
-  if(l<Math.round(L*(c.amUsed?0.5:0.22))||R.sc||R.vsc) return false;
-  const to=R.order,i=to.indexOf(c),ah=i>0?to[i-1]:null;
-  /* 감사(2026-11-22, 레이스 440번): 앞뒤 간격으로는 갈림이 약했다(엔지니어 41~48% · 동전 44~47%) — 읽히는 단서는 하나, 바로 앞차가 어택 모드 중이면 기다리는 쪽이 72% 낫다. 그 밖에는 쓸 수 있을 때 쓴다 */
-  return !(ah&&ah.amLaps>0&&(c.g0==null||c.g0<2))}
+/* FEAM는 sim/race-core로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+/* feAmRule는 sim/race-core로 옮김(노트 169) */
 
 /* ===== rules/fairness ===== */
 
+/* [층] systems/traits에서 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+/* APT_DT는 sim/race-core로 옮김(노트 169) */
 /* ===== [FAIR] 공정한 필드(2026-11-20, FAIRNESS.md) — 사용자: 'AI팀도 드라이버 능력치와 차량 성능 등 게임엔진에 따라 성적이 나오도록, 난이도 조정을 이유로 차량 속도를 하드코딩하지 말 것'.
    AI에게만 붙던 랩타임 보정(AI_RK · AI_RK_T · RK_MK · QAI · QAI_T · QK.mk · pro 0.06 · 차 0.002)과 '내가 강할수록 AI가 강해지는' 보정(왕조 견제 능력 · 개발 배율 · 규정 앞당김 · 나를 겨냥한 신성)을 끄고,
    AI 드라이버 · 팀도 플레이어와 같은 입력을 받는다: 셋업(팀 엔지니어링 · 기술) · 서킷 숙지(롱런 → 타이어 마모) · 예선 준비(경험 · 팀) · 적성 · 재능(같은 상한 · 수는 능력만큼 · 예선 재능 포함) ·
    엔진 모드(엔지니어 규칙) · 팀 개발 속도(드라이버 기술 피드백) · 컨디션(그 주말 기분) · 능력치 상한 · 팀 전략 품질(피트 계획 · SC 판단) · 성적 기반 이적 시장.
    난이도는 정당한 입력으로: F1 드라이버 잠재력(소수만 최정상급) · 드라이버 실력 비중(dwF1) · 무대별 AI 실력 범위(aiSh). 끄기 C.fairTune({on:0}) = 예전과 바이트 같음 */
-const FAIR={"on":1,"pro":1,"tk":1,"tcap":1,"set":1,"setB":62,"setQ":12,"setT":40,"setJ":4,"apt":1,"tq":1,"tn":1,"tn0":2,"tnK":14,"f1s":100,"f1r":40,"cap":1105,"stc":1135,"dy":1,"dyd":1,"dyr":1,"dyp":1,"prP":0.12,"kn":1,"knB":14,"knQ":12,"knT":40,"qb":1,"qbQ":0.04,"pm":1,"dm":1,"pot":1,"pk0":40,"pk1":290,"pkE":1.6,"pkR":0.35,"gC":0,"aq":1,"ts":1,"mk":1,"mkM":20,"mkP":0.6,"md":1,"mirror":0,"dwF1":0.0025,"proK":-145,"proF":0,"dlK":-75,"cupK":55,"exp":[9.4,0.9],"mig":75,"runP":{"run_f2":0.25,"run_rookie":0.25,"run_title":0.25,"run_wec":0.6,"run_indy":0.72},"r2g":0,"aiSh":{"kart":0,"f4":18,"fr":60,"f3":-12,"f2":-105,"sf":-60,"indy":-95,"fe":-110,"wec":-80,"gt":-60}};
+/* FAIR는 sim/race-core로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
 /* [TLOAD] 2026-11-24 cap 1045 → 1105 · stc 1075 → 1135: 장착 칸으로 최상위 AI의 재능 쌓기(23~30개)가 5칸이 된 만큼 최상위 능력 상한을 올렸다 —
    하위 10% 능력(F1 시트 문턱 abilGate)은 그대로 · pk1 · f1s · f1r은 그대로(올리면 시트 문턱이 함께 올라 F1 진출이 줄었다, 노트 89) */
 function fairTune(o){if(o) for(const k in o) if(k in FAIR) FAIR[k]=o[k];AIPOOL=null;FAS={};return FAIR}
@@ -12584,7 +12631,7 @@ function faTalFx(tal,ctx){const out={};
   return out}
 function faPkOf(a){const g=mulberry(hash('pk|'+a.id)),r=g();g();return clamp(Math.round(a.ovr+FAIR.pk0+FAIR.pk1*Math.pow(r,FAIR.pkE)),a.ovr,FAIR.cap)}
 function faPuMode(G,c,tr){const p=c.ai&&c.ai.pu;const pw=srPow(tr);const w=p&&p.y===G.year?p.wear:0;return pw>=1.5&&w<0.7*SR.eol?1:pw<=0.7?-1:0}
-function faAptDt(a,tr,w){const W=aptW(tr);let dt=0;for(const k in W) dt+=W[k]*APT_DT[a[k]];w=w||0;return dt*(1-w)+APT_DT[a.wet]*w}
+/* faAptDt는 sim/race-core로 옮김(노트 169) */
 function faQTal(G,W,c,wet,pos){if(!c.ai) return 0;
   const tal=c.mirror?(G.d.tal||{}):faLoad(G,W,c,aiTal(G,c.ai));   /* [TLOAD] 예선도 같은 장착 */
   if(!tal) return 0;
@@ -12705,7 +12752,7 @@ function dyPreview(G){const S=G.season;if(!S||!regOf(S.tier).top) return [];cons
 
 
 /* ---------------- traits ---------------- */
-function traitList(G){return Object.keys(G.d.traits||{}).map(id=>D.TR&&D.TR[id]).filter(Boolean)}
+function traitList(G){return trList(G.d)}   /* 같은 식 sim/race-core trList(노트 169) */
 function spSum(G,k){let v=0;for(const t of traitList(G)){const x=(t.sp||{})[k];if(typeof x==='number') v+=x}return v}
 function spMul(G,k){let m=1;for(const t of traitList(G)){const x=(t.sp||{})[k];if(typeof x==='number') m*=x}return m}
 function spGet(G,k){for(const t of traitList(G)){const x=(t.sp||{})[k];if(x!=null) return x}return null}
@@ -12761,11 +12808,10 @@ function derived(G){const e=k=>eff(G,k);
 const APT_K=['street','fast','tech','wet'];
 const APT_N=i18nTbl('APT_N',{street:'',fast:'',tech:'',wet:''});
 const APT_G=['G','F','E','D','C','B','A','S'];
-const APT_DT=[0.16,0.11,0.07,0.035,0,-0.035,-0.07,-0.1];  // 초/랩(90초 랩 기준)
-function aptOf(G){const d=G.d;if(!d.apt) d.apt={street:4,fast:4,tech:4,wet:4};return d.apt}
-function aptW(tr){const t=(tr&&tr.type)||'mixed';
-  return t==='street'?{street:1}:(t==='highspeed'||t==='oval')?{fast:1}:t==='technical'?{tech:1}:{fast:.5,tech:.5}}
-function aptDt(G,tr,w){const a=aptOf(G),W=aptW(tr);let dt=0;for(const k in W) dt+=W[k]*APT_DT[a[k]];w=w||0;return dt*(1-w)+APT_DT[a.wet]*w}
+/* APT_DT는 rules/fairness로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
+function aptOf(G){return aptD(G.d)}   /* 몸통은 sim/race-core aptD(노트 169) */
+/* aptW는 sim/race-core로 옮김(노트 169) */
+function aptDt(G,tr,w){return faAptDt(aptOf(G),tr,w)}   /* 같은 식 sim/race-core faAptDt(노트 169) */
 function aptInfo(G,tr){const a=aptOf(G),W=aptW(tr);
   const ks=Object.keys(W);
   return {ks,g:ks.map(k=>APT_G[a[k]]),n:ks.map(k=>APT_N[k]),dt:+aptDt(G,tr,0).toFixed(3),wet:APT_G[a.wet]}}
@@ -12927,7 +12973,7 @@ function startSeason(G,sid,team,opt){
 function tierOfJunior(team,tier){const ts=juniorTeams(tier).concat(altTeams(tier)).sort((a,b)=>b.quality-a.quality);
   const i=ts.findIndex(t=>t.id===team.id);
   return i<0?3:1+Math.floor(i/Math.max(1,ts.length/4))}
-function avgStat(d){return STATS.reduce((s,k)=>s+d.st[k],0)/STATS.length}
+/* avgStat는 infra/util로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
 function nextRace(G){const S=G.season;if(!S) return null;return S.cal.find(r=>!r.done)||null}
 function weeksToNext(G){const r=nextRace(G);return r?r.week-G.week:null}
 function standings(G){
@@ -13830,6 +13876,58 @@ function practice(G,W,prog){
     if(W.pkAsk) res.pk=W.pkAsk}   /* [PKC] 마지막 연습 뒤: 모든 팀의 새 패키지를 잰다(노트 114) — 연습 기록표는 예전 사양으로 */
   return res;
 }
+/* [층] sim/race-core에서 옮김(노트 169) */
+function carList(G,W){
+  const S=G.season,d=G.d;
+  const me={id:'me',name:d.name,call:d.call,me:1,team:S.team.id,st:{},nat:d.nat,drec:d};
+  for(const k of STATS) me.st[k]=eff(G,k);
+  const list=[me];
+  for(const a of S.field){const c={id:a.id,name:a.name,call:a.call||a.name,team:a.team,st:MODE_FX.glStats(G,a,aiStats(a)),ai:a,nat:a.nat};list.push(c)}
+  /* [SRUL] jewel 원오프 */
+  for(const a of (W&&W.extra)||[]){list.push({id:a.id,name:a.name,call:a.call||a.name,team:a.team,st:MODE_FX.glStats(G,a,aiStats(a)),ai:a,nat:a.nat,oneOff:1})}
+  for(const c of list){c.car=carRating(G,c.team,W.rid)+psCar(G,c,W.rid);
+    c.mate=!c.me&&c.team===S.team.id;
+    c.rival=!!c.ai&&(c.ai===G.rival||c.ai.id==='rival')}   /* [PUSPEC] 차마다: 팀 기준(그 해 공인 사양) + 장착한 유닛 사양의 차이(내 차 · AI 같은 식) */
+  for(const c of list) if(!c.me){faInputs(G,W,c);
+    {const md=1+hash('md|'+(G.seed||0)+'|'+(G.year||0)+'|'+(G.week||0)+'|'+c.id)%4;
+    c.mdAI=md;
+    for(const k in c.st) c.st[k]=Math.min(1100,c.st[k]+(md-2)*18)}}   /* [FAIR] AI도 셋업 · 적성 · 서킷 숙지 · 예선 준비 · 그 주말 컨디션(플레이어 eff의 (기분−2)×18과 같은 식) */
+  if(FAIR.mirror&&regOf(S.tier).top){const me=list[0],m=list.find(c=>c.mate);
+    if(m){m.st=Object.assign({},me.st);
+    m.setupAI=W.setup;
+    m.knowAI=W.know||0;
+    m.aptAI=Object.assign({},aptOf(G));
+    m.qbAI=W.qbonus||0;
+    m.mirror=1}}   /* [FAIR] 거울 시험(측정용): 팀메이트 = 나와 같은 입력 */
+  return list;
+}
+/* [RACE_IN] 레이스 입력 제공자(2026-12-01 노트 169): raceInit의 같은 자리에서 같은 순서로 — this 대신 race(전역 난수 R과 다른 이름) */
+function raceInAi(race){const G=race.G;
+  for(const c of race.cars) if(!c.me){c.tal=aiTal(G,c.ai);
+    c.pers=aiPersOf(c.ai);
+    c.mood=1+hash(race.seed+'|m|'+c.id)%4}
+  if(FAIR.mirror) for(const c of race.cars) if(c.mirror) c.tal=Object.assign({},G.d.tal||{});
+  faTalPre(race)}  // AI 레이스 재능 · 그날의 기분(1~4, 무아지경 같은 기분 조건 재능)
+function raceInPu(race,regT){const G=race.G,W=race.W,tr=W.tr;
+  race.srL=(race.rules.career&&regT.pu)?srLoss(G,W.tr):0;
+  race.srP=srPow(W.tr);
+  srAiInit(race,G,tr);
+  if(regT.pu) for(const c of race.cars) if(!c.me&&c.ai) c.puM=faPuMode(G,c,W.tr);
+  if(FAIR.mirror) for(const c of race.cars) if(c.mirror){c.srL=race.srL;
+    c.srF=0;
+    c.puM=race.puMode||0}}   /* [SR] P3 AI 마모 → 출력 손실 · 고장 위험 */
+/* raceInMe: 레이스 동안 바뀌지 않는 내 차 · 팀 입력 — 바꾼 호출이 돌려주던 값 · 같은 객체 참조(엔지니어 G.eng · 팀 · G.pu). 팀은 레이스 중 바뀌지 않는다 */
+function raceInMe(race){const G=race.G,S=G.season,me=race.me;
+  me.eng=engOf(G);
+  me.spDnf=spMul(G,'dnf');
+  me.spOF=spGet(G,'orderFight');
+  /* gIn.st(전략 목표의 순위표)은 두 약속에 기댄다: 레이스 동안 S.pts가 바뀌지 않는다(qualiFinish · raceRewards는 레이스 밖) ·
+     다음 레이스는 앞 레이스의 raceRewards 뒤에 만든다(UI 31_part-2 · quickWeekend) — 어기면 stratGoal이 낡은 순위를 본다 */
+  if(S.pts&&S.cal) race.gIn={st:standings(G)};
+  for(const c of race.cars) c.crewQ=crewOf(G,c.team);
+  if(regOf(S.tier).top){race.puR=puState(G);
+    for(const c of race.cars) c.teamR=f1Team(G,c.team)}}
+raceInSet({cars:carList,ai:raceInAi,pu:raceInPu,sq:faStratQ,ps:psOn,qTal:faQTal,me:raceInMe});
 function practiceTable(G,W,prog,wet){
   const S=G.season,S0=W.S0,tr=W.tr,base=tr.lap;const cars=carList(G,W);
   const off={setup:0.25,long:0.9,quali:0,rest:null}[prog];
@@ -13842,6 +13940,13 @@ function practiceTable(G,W,prog,wet){
   out.sort((a,b)=>a.t-b.t);return out;
 }
 
+/* [층] sim/odds-calls에서 옮김(노트 169) */
+function callApply(G,race){const t=race&&race.cst;if(!t||!race.rules.career||race.cstDone) return null;race.cstDone=1;const S=G.season,d=G.d;
+  if(t.pu&&S&&regOf(S.tier).pu){const p=puState(G);p.wear=Math.max(0,p.wear+t.pu)}
+  if(t.fat) d.energy=Math.max(0,(d.energy||0)-t.fat);
+  if(t.trust) d.trust=clamp((d.trust||0)+t.trust,-10,10);
+  if(t.mate&&S&&S.mate&&d.bond){mrelOf(G);d.bond.mate=clamp((d.bond.mate||0)+t.mate,0,100)}
+  return t}
 function raceRewards(G,W,race){
   const S=G.season,d=G.d,S0=W.S0,rc=race.rc;callApply(G,race);   /* [CALL] 레이스 밖 대가 */
   const res=race.result;const tbl=rc.sprint?(S0.ptsSpr||S0.pts.map(x=>Math.round(x/3))):S0.pts;
@@ -14073,6 +14178,45 @@ function influence(G){const d=G.d,S=G.season;if(!S||!regOf(S.tier).top||!G.f1) r
   if(G.precontract) v-=25;
   return Math.round(clamp(v,0,100))}
 function devMode(G){const v=influence(G);return v>=65?'lead':v>=35?'consult':'top'}
+/* [층] rules/development에서 옮김(2026-12-01 노트 168 — 플레이어의 명령 · 계획은 시스템 층에) */
+function setDev(G,part,force,dir){const S=G.season;if(!S||!regOf(S.tier).top) return {ok:false};const t=f1Team(G,S.team.id);const m=devMode(G);
+  if(!force){if(m==='top') return {ok:false,why:'top'};if(m==='consult'&&!devShort(G,t).includes(part)) return {ok:false,why:'short'}}
+  if(t.proj&&t.proj.rw){const q=projFor(t,part);   /* [PKC] 되돌린 패키지를 다듬는 중 — 고른 부품은 그 뒤에 */
+    q.prog=t.projQ?t.projQ.prog*(force?0.7:0.4):0;q.byMe=1;q.mode=m;q.sug=t.proj.sug;q.dir=ddPick(G,t,part,dir,q);t.projQ=q;return {ok:true,q:1}}
+  const keep=t.proj?t.proj.prog*(force?0.7:0.4):0;
+  const sug=t.proj&&t.proj.sug;
+  t.proj=projFor(t,part);
+  t.proj.prog=keep;
+  t.proj.byMe=1;
+  t.proj.mode=m;
+  t.proj.sug=sug;
+  t.proj.dir=ddPick(G,t,part,dir,t.proj);   /* [DDIR] 고른 방향(없으면 엔지니어 추천) — 방향을 바꾸는 것도 다시 고르기(진행 40%만 남는다) */
+  return {ok:true}}
+function suggestDev(G,part){const S=G.season;if(!S||!regOf(S.tier).top) return {ok:false};const t=f1Team(G,S.team.id);const d=G.d;
+  if(t.proj&&t.proj.sug) return {ok:false,why:'once'};
+  const p=clamp(0.12+influence(G)/70+d.bond.eng/400,0.05,0.8);
+  if(R()<p){setDev(G,part,true);t.proj.sug=1;d.bond.eng=clamp(d.bond.eng+2,0,100);return {ok:true,accepted:true,p}}
+  if(t.proj) t.proj.sug=1;else{t.proj=projFor(t,DEV_PARTS.slice().sort((a,b)=>t.parts[a]-t.parts[b])[0]);t.proj.sug=1}
+  d.mood=clamp(d.mood-(R()<.4?1:0),0,4);return {ok:true,accepted:false,p}}
+/* [층] rules/economy에서 옮김(2026-12-01 노트 168 — 플레이어의 의견 무게 · 재정 화면 · 명령은 시스템 층에) */
+// 내 의견의 무게(드라이버 = 개발 방향 의견): 팀 내 영향력(influence — 계약 지위 넘버원 +12 · 세컨드 −12 포함) → 주도 1 · 협의 0.35~0.65 · 팀 결정 0.1~0.25
+function ccWeight(G){const m=devMode(G),inf=influence(G);return m==='lead'?1:m==='consult'?clamp(0.35+(inf-35)/100,0.35,0.65):clamp(0.1+inf/200,0.1,0.25)}
+// 화면용(읽기만 — 재정이 없으면 만든다): 지금 순위 · 그 순위 상금 · 올해 재정 · 내년 차 몫(팀 정책 · 내 의견 반영) · ATR
+function ccInfo(G){if(!ccOn(G)) return null;
+  const S=G.season;
+  if(!S||!regOf(S.tier).top) return null;
+  const t=f1Team(G,S.team.id);
+  if(!t) return null;
+  const f=ccFin(G,t),L=ccStand(G),me=L.find(x=>x.id===t.id),ap=ccAtrPos(G,t);
+  return {pos:me.pos,pts:me.p,started:S.cal.some(r=>r.done),prizeNow:ccPrize(me.pos),prev:f.pos,pz:f.pz,sp:f.sp,mf:f.mf,inc:f.inc,pu:f.pu,ovh:f.ovh,fac:f.fac,cap:f.cap,C:f.C,ops:f.ops,dv:f.dv,sN:+f.sN.toFixed(1),sX:+f.sX.toFixed(1),cr:+f.cr.toFixed(1),crMe:f.crMe,crMate:f.crMate,
+    left:+Math.max(0,f.dv-f.sN-f.sX-f.cr).toFixed(1),capped:f.C>=f.cap-0.05,x:ccSplit(G,t),x0:ccSplitTeam(G,t),req:(G.ccReq&&G.ccReq.y===G.year)?G.ccReq.v:0,w:ccWeight(G),atr:ccAtr(ap),atrPos:ap,half2:(G.week||1)>=CC.mid,reg:ccRegNext(G),facLv:Math.round(t.fac==null?ccFac0(t):t.fac),works:f.mf>0,nxL:t.nxL&&t.nxL.y===G.year-1?t.nxL.g:null}}
+function ccSetDir(G,v){const S=G.season;
+  if(!ccOn(G)||!S||!regOf(S.tier).top) return {ok:false};
+  v=v<0?-1:v>0?1:0;
+  G.ccReq={y:G.year,v};
+  return {ok:true,w:ccWeight(G),x:ccSplit(G,f1Team(G,S.team.id))}}
+/* 내 팀 효과 표 채우기(노트 168): 규칙 층의 devTick · ccSplit · psTick이 MY_FX로 부른다 — 같은 함수 · 같은 인자 · 같은 자리 */
+myFx({devMul:devMyMul,devGain:devGainMul,inf:influence,sp:spSum,ccW:ccWeight,ix:puIx});
 function f1Val(G,pos,mateWin,teamId){const d=G.d;const rk=f1CarRank(G,teamId);const exp=f1Exp(rk);const a=age(G);
   const dx=exp-pos;
   const perf=dx>0?Math.min(16,dx*2):Math.max(-27,dx*3);  // 2026-11-06: 꼴찌 차로 14~20위만 해도 톱 팀 제안이 오던 것(시나리오 '마지막 기회') — 기대 순위 압축, 초과 성적은 ×2·최대 +16
@@ -14228,16 +14372,7 @@ function f2Grads(G,S){const st=Object.keys(S.pts||{}).map(id=>({id,p:S.pts[id]})
   if(!a||a.id==='rival'||a.id==='noa'||a.legacy) return;
   out.push({id:a.id,name:a.name,call:a.call,nat:a.nat,seed:a.seed,g:a.g,age:a.age,pos:i+1})});
   G.f2grad={y:G.year,l:out}}
-function f2Take(G,a){if(G._runW) return;
-  const F=G.f2grad;
-  if(!F||!F.l||!F.l.length||F.y<G.year-1) return;
-  if((G.f1.drivers||[]).some(x=>x.id===F.l[0].id)){F.l.shift();
-  return f2Take(G,a)}
-  const g=F.l.shift();
-  Object.assign(a,{id:g.id,name:g.name,call:g.call,nat:g.nat,seed:g.seed,g:g.g,age:Math.max(a.age,(g.age||a.age)+1),f2g:{pos:g.pos,y:F.y}})}
-function abilRookie(G){const s=(G.f1&&G.f1.drivers||[]).filter(a=>a.team&&a.ovr!=null).map(a=>a.ovr).sort((x,y)=>x-y);
-  if(s.length<6) return rnd(700,800)+FAIR.f1r;
-  return s[Math.min(s.length-1,Math.floor(s.length*SRUL.abQ))]+rnd(-10,50)}
+/* f2Take · abilRookie는 rules/world로 옮김(2026-12-01 노트 168 — 세계 규칙(AI 시장)이 쓰는 도우미는 그 층에) */
 function abilGate(G){const s=(G.f1&&G.f1.drivers||[]).filter(a=>a.team&&a.ovr!=null).map(a=>a.ovr).sort((x,y)=>x-y);
   if(!s.length) return 1;
   const ref=s[Math.min(s.length-1,Math.floor(s.length*SRUL.abQ))];
@@ -14563,7 +14698,7 @@ function retireOffer(G,a){const t=G.d.rec.titles_f1||0;return t>=3?{kind:'retire
      mid 반환점 확인 · ack 확인한 '고장으로 잃은 유닛' 수 · cf · px 확정 때 교체 기록 길이 · 예상 교체 라운드('me' 계획과 실제 교체가 어긋나면 다시 묻는다)}.
    계획이 없거나 엔지니어 제안 그대로면 자동 진행 = 예전 srAdvice와 같은 결과. 강제 교체(수명 끝 srDue · 고장으로 잃은 유닛 마모 99)는 계획과 상관없이 하고,
    계획한 교체라도 유닛이 출력 손실 전(수명 40% = puPMin — 바꿔도 얻는 게 없다)이면 건너뛴다. 난수 안 씀(화면이 몇 번 불러도 결과 그대로) · AI는 여전히 엔지니어 규칙(srAiWeek) */
-const PUP={wk:[[0.905,1.135,1.346],[0.835,1.113,1.40]],fpd:['setup','long','quali'],fps:['setup','rest','quali']};   /* wk = 주말 한 번의 마모 예상(정상 · 스프린트 × 아끼기 · 보통 · 밀기 — 2026-11-20 측정: 연습 세팅 · 롱런 · 예선 연습 + 예선 + 결승 + 레이스 결정 대가 평균, SR.rd 0.42 기준) · fpd/fps = 자동 주말 연습 프로그램(기본 · 롱런 대신 쉬기) */
+/* PUP는 sim/tyres로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
 function puPMin(){return SR.w0*SR.eol/5}
 function puTr(rid){return Object.assign({id:rid},((D.series&&D.series.C)||{})[rid]||{})}
 function puDef(){return {src:'eng',r:[],push:1,save:1,fp:0}}
@@ -14574,6 +14709,38 @@ function puDecide(pl,i,w,ns){if(srDue(w)) return 2;
   if(pl&&pl.src==='me'&&(pl.r||[]).includes(i)&&(w>=puPMin()||ns)) return 1;
   return 0}   // 2 = 강제(수명 끝 · 고장으로 잃은 유닛) · 1 = 계획 · 0 = 그대로 · [PUSPEC] ns = 장착한 것보다 새 사양이 나와 있다(출력 손실 전 유닛이라도 새 사양이면 바꿀 이유가 있다)
 function puModeOf(pl,pw,nw){return pl.push&&pw>=1.5&&nw<0.7*SR.eol?1:pl.save&&pw<=0.7?-1:0}
+/* [층] rules/power-unit에서 옮김(2026-12-01 노트 168 — 플레이어의 명령 · 계획은 시스템 층에) */
+function newPU(G){const p=puState(G);
+  const dead=p.wear>=99;
+  p.used++;
+  p.wear=0;
+  if(dead) p.lost=(p.lost||0)+1;
+  const S=G.season,nr=S&&nextRace(G);
+  if(nr) (p.ch=p.ch||[]).push(S.cal.indexOf(nr));
+  if(psOn(G)&&S&&!!regOf(S.tier).pu){const k0=p.sk|0;
+  p.sk=psAt(G,S.team.id,nr?S.cal.indexOf(nr):puIx(G));
+  if(p.sk>k0) p.skN=(p.skN||0)+1}
+  return puPen(p.used,p.allowed)}   // [PUSPEC] 새 유닛 = 지금 나온 가장 새 사양(새 하드웨어 — 예전 유닛은 예전 사양)   // [PUPLAN] ch = 교체한 라운드(계획과 어긋났나) · lost = 고장으로 잃은 유닛 수(계획 다시 보기)
+// 이번 주말의 계획 결정: chg 교체(k 2 강제 · 1 계획) · mode 엔진 모드(교체 뒤 마모 기준) · fp 연습 프로그램(정상 주말, 롱런 대신 쉬기면 PUP.fps — 아니면 null = 기본)
+function srPlanWeek(G,W){const S=G.season,pl=puPlanCur(G);
+  if(!S||!regOf(S.tier).pu) return {chg:false,k:0,mode:0,fp:null,pl,pw:1};
+  const p=puState(G),pw=srPow(W&&W.tr);
+  const i=puIx(G,W),k=puDecide(pl,i,p.wear,psNewer(G,i));return {chg:k>0,k,mode:puModeOf(pl,pw,k?0:p.wear),fp:pl.fp&&W&&W.fpTotal>1?PUP.fps:null,pl,pw}}
+// 레이스 직전 엔진 모드(교체는 이미 끝남 — 지금 유닛 마모 기준): ui 엔진 모드 질문의 기본값 · 이어하기에서 엔지니어가 잇는 레이스
+function srPlanMode(G,W){return puModeOf(puPlanCur(G),srPow(W&&W.tr),puState(G).wear)}
+/* [층] rules/power-unit에서 옮김(2026-12-01 노트 168 — 플레이어의 시즌 시계 · 파워유닛 정보는 시스템 층에) */
+function puIx(G,W){const S=G&&G.season;if(W&&W.round) return W.round-1;const nr=S&&nextRace(G);return nr?S.cal.indexOf(nr):(S?S.cal.length:0)}
+// 화면용(읽기만): 내 공급사 · 장착 사양 · 가장 새 사양 · 발표된 다음 사양 · ADUO 판정 · 이 서킷에서 새 사양이 주는 랩당 초
+function psInfo(G,rid){const p=psMineSt(G);
+  if(!p) return null;
+  const s=psMine(G),i=puIx(G),u=G.pu&&G.pu.year===G.year?G.pu:null,sk=u?(u.sk|0):0,la=psLatest(p,i);
+  let nx=null;
+  for(let j=la+1;j<p.L.length;j++){nx={j,r:p.L[j].r};
+  break}
+  rid=rid||(G.season.cal[i]||{}).rid;
+  return {sup:s.id,sn:s.n,sk,la,nx,n:p.L.length-1,d:p.d.slice(),E:p.E,Enx:p.Enx,rel:p.rel,late:p.late,sec:rid?psSec(rid,psGain(p,la)-psGain(p,sk)):0,secN:nx&&rid?psSec(rid,psGain(p,nx.j)-psGain(p,sk)):0,L:p.L.map(x=>({g:x.g,r:x.r}))}}
+// 사양 소식 수(계획 다시 보기): 발표된 업그레이드 + 도착한 업그레이드 — 늘면 'spec'
+function psEv(G){const p=psMineSt(G);if(!p) return 0;const i=puIx(G);let n=0;for(let j=1;j<p.L.length;j++) n+=1+(p.L[j].r<=i?1:0);return n}
 function puWkEst(r,mode,fp){const sp=r&&r.sprint?1:0;
   let w=PUP.wk[sp][clamp(mode|0,-1,1)+1];
   if(fp&&!sp) w-=0.42*((SR.fp.long||0)-(SR.fp.rest||0));
@@ -14660,7 +14827,7 @@ function buy(G,id){const it=shopList(G).find(s=>s.id===id);
   else if(id==='dev'){const t=f1Team(G,G.season.team.id);t.proj.prog+=t.proj.need*0.2;t.proj.donated=1;msg=M('cr.buy.7')}
   d.rec.spent=(d.rec.spent||0)+it.cost;return {ok:true,msg,cost:it.cost}}
 /* 우리 팀 업그레이드 투입 예상(주·라운드) */
-const DEV_BIG=0.08;
+/* DEV_BIG는 rules/development로 옮김(2026-12-01 노트 166 — 아래층이 쓰는 데이터 · 순수 도우미는 그 층에) */
 // 내 팀 개발 속도·크기(2026-11-08): 예전엔 기술 450↔950이 속도 ×1.02↔1.22뿐이라 '기술 피드백'이 개발에 의미가 없었다
 function devMyMul(G){const d=G.d;return clamp(0.8+(d.st.tech-400)/1600+(d.bond.eng||0)/700,0.7,1.35)}
 function devGainMul(G){return clamp(0.9+(G.d.st.tech-400)/3000,0.85,1.1)}
@@ -14784,6 +14951,15 @@ function engOf(G){const S=G.season;
   G.d.bond.eng=Math.max(G.d.bond.eng,40)}else{G.eng=makeEng(G,S.team,S.tier);
   G.eng.since=G.year}}
   return G.eng}
+/* [층] sim/plans에서 옮김(노트 169) */
+function autoPlans(G,W,laps){return engPlans(G,W,laps).plans}   /* [PHYS] ep: 자동 주말 · 주말 이어하기의 출발 전략 = 엔지니어 추천(직접 주말에 기본으로 보이는 계획 — 엔지니어 능력 · 유대만큼 흔들림, AI 팀의 전략 품질과 같은 자리) — 예전엔 계획 식의 최선을 그대로 썼다(계획이 틀렸을 땐 상관없었다) */
+function engPlans(G,W,laps){const e=engOf(G);
+  const sd=(100-e.skill)/9*(1.1-G.d.bond.eng/250)*(e.style==='data'?0.6:1)*(e.trait==='nervous'?1.2:e.trait==='genius'?1.1:1)*(e.steady?0.8:1);
+  const est=estimatePlans(G,W,laps).map(x=>Object.assign({},x,{est:x.t+gauss()*sd}));
+  est.sort((a,b)=>a.est-b.est);
+  const b=est.length?est[0].est:0;
+  est.forEach(x=>x.edelta=x.est-b);
+  return {plans:est,sd,eng:e}}
 function crewOf(G,teamId){const S=G.season;
   if(S&&!!regOf(S.tier).top){const t=f1Team(G,teamId);
   return t?t.pit:85}
@@ -15265,19 +15441,7 @@ function rivalRetireCheck(G){const rv=G.rival;
 
 /* ---------------- effective stats & talents ---------------- */
 /* 재능 조합(2026-11-06): 같은 테마 재능을 2개 모으면 그 재능들의 효과 +25%, 3개 이상이면 +60%와 이름 붙은 컷인. 더하기만 있던 재능에 곱셈형 빌드를 준다 */
-const TCOMBO=i18nTbl('TCOMBO',[
- {id:'rain',n:'',d:'',m:['rain_lover','rain_master','storm_king','rain_god','wet_quali','rain_one_lap']},
- {id:'street',n:'',d:'',m:['wall_kiss','street_fighter','street_blade','wall_1cm']},
- {id:'hunt',n:'',d:'',m:['late_braker','slipstream','dive_bomb','comeback','slingshot','hungry_wolf','burning_soul','podium_from_last','midfield_brawl']},
- {id:'wall',n:'',d:'',m:['door_shut','defensive_wall','final_line','brave_step']},
- {id:'final',n:'',d:'',m:['one_more_lap','last_lap_demon','final_miracle','spotlight','never_give_up']},
- {id:'tyre',n:'',d:'',m:['tyre_friend','tyre_whisperer','tyre_alchemist','ice_calc','ten_thousandth','desert_heat']},
- {id:'pole',n:'',d:'',m:['one_lap_focus','hot_lap','q3_focus','pole_sense','tenth_god','absolute_zero','pedigree','track_limit','thousandth','warm_tyres','q1_survivor']},
- {id:'launch',n:'',d:'',m:['clean_start','lights_out','sc_hunter','restart_ambush']},
- {id:'night',n:'',d:'',m:['night_owl','night_rider','night_falcon','wet_quali']},
- {id:'crown',n:'',d:'',m:['front_runner','leader_aura','emperor','the_zone']},
- {id:'pit',n:'',d:'',m:['pit_entry','undercut_artist','ice_calc']},
- {id:'home',n:'',d:'',m:['home_hero','home_roar','spotlight']}]);
+/* TCOMBO는 sim/race-core로 옮김(노트 169) */
 function comboState(G){const d=G.d,L=Array.isArray(d.tload)?d.tload:null;   /* [TLOAD] 조합은 장착한 것끼리 — own = 가진 수 · eq = 장착한 수 · tier = 장착 기준 */
   return TCOMBO.map(c=>{const own=c.m.filter(id=>d.tal[id]),eq=L?own.filter(id=>L.includes(id)):own;
   return {id:c.id,n:c.n,d:c.d,own:own.length,eq:eq.length,need:2,max:3,ids:c.m,tier:eq.length>=3?2:eq.length>=2?1:0}})}
@@ -15306,49 +15470,10 @@ function talLoadInfo(G,W){const d=G.d,owned=Object.keys(d.tal).filter(id=>talIsL
 // 측정용(tools/tlaudit.js): 완전 정보 장착 — 실제 결승 날씨(처음부터 비 1 · 중간에 비 0.5 · 마른 0) · 흔들림 없음 = 엔지니어 추천의 위 한계
 function talLoadOracle(G,W){const d=G.d,cx=talCx(G,W,talPosE(G),d.nat,d.mood);cx.wetP=W.weather==='start'?1:W.weather==='mid'?0.5:0;
   return talPick(d.tal,cx,talSlots(G),0,'',TCOMBO)}
-function talentFx(G,ctx,type,raw){   /* raw: 재능 효과 합 상한(TCAP) 전 값 — 재능 시트 상한 칸용 */
-  // returns summed numeric effects from owned talents whose when matches ctx
-  const d=G.d,out={};const trig=[];const cc={};const Ld=Array.isArray(d.tload)?d.tload:null;   /* [TLOAD] 장착한 레이스 · 예선 재능만(장착이 아직 없으면 — 예전 세이브의 첫 주말 전 — 모두) */
-  for(const id in d.tal){
-    const t=D.TAL[id];if(!t) continue;
-    if(Ld&&talIsLoad(t)&&!Ld.includes(id)) continue;
-    if(type&&t.type!==type&&!(type==='race'&&t.type==='quali'&&ctx&&ctx.session==='quali')) {if(!(type==='any')) continue}
-    const lv=t.lv&&t.lv[Math.min(3,d.tal[id])-1];if(!lv) continue;
-    if(t.when&&ctx&&!whenOk(t.when,ctx)) continue;
-    if(t.when&&!ctx) continue;
-    let used=false;
-    for(const k in lv){const v=lv[k];
-      if(typeof v==='number'){out[k]=(out[k]||0)+v;
-      used=true;
-      for(const cb of TCOMBO) if(cb.m.includes(id)){const a=(cc[cb.id]=cc[cb.id]||{});
-      a[k]=(a[k]||0)+v}}else if(typeof v==='object'){out[k]=out[k]||{};
-      for(const s in v) out[k][s]=(out[k][s]||0)+v[s];
-      used=true}}
-    if(used&&t.when) trig.push(t);
-  }
-  if(ctx&&(type==='race'||type==='quali'||type==='any')){
-    for(const t of traitList(G)){if(!t.race) continue;if(t.when&&!whenOk(t.when,ctx)) continue;
-      for(const k in t.race){const v=t.race[k];if(typeof v==='number') out[k]=(out[k]||0)+v}
-      if(t.when) trig.push({id:'tr_'+t.id,n:t.n,cut:false})}
-  }
-  for(const cb of TCOMBO){const a=cc[cb.id];
-    if(!a) continue;
-    const own=cb.m.filter(id=>d.tal[id]&&(!Ld||Ld.includes(id))).length;   /* [TLOAD] 장착한 것끼리 */
-    if(own<2) continue;
-    const f=own>=3?0.5:0.25;
-    for(const k in a) out[k]=(out[k]||0)+a[k]*f;
-    if(own>=3) trig.push({id:'combo_'+cb.id,n:M('cr.talentFx.1',{cbN:cb.n}),cut:true,rar:'combo'})}
-  if(!raw) tfSoft(out);out._trig=trig;return out;
-}
+function talentFx(G,ctx,type,raw){return talEval(G.d,ctx,type,raw)}   /* 몸통은 sim/race-core talEval(노트 169 — 레이스는 내 드라이버 기록 me.drec로 부른다) */
 /* 내 차 재능 효과 합 상한(2026-11-17, CLAUDE.md '밸런스 원인 분석'): 재능P로 재능을 90개씩 사면 추월/방어 확률 합이 +35~69%p, 타이어 마모 −60%, 실수 −64%까지 쌓였다(AI는 AI_TCAP 10%p).
    강한 재능 한두 개까지는 그대로(무릎 k), 그 위로 쌓으면 r배만 들어가고 m에서 멈춘다. 해로운 쪽(마모 +, 실수 + 같은 부정 재능)은 그대로. 페이스 · 예선은 원래 상한(TAL_RK · TAL_QK)이 있다. 훈련 배율(train)은 능력치마다. 끄기 C.tcapTune({on:0}) */
-const TCAP={r:0.4,k:{pace:-0.15,quali:-0.15,overtake:15,defend:15,start:15,luck:13,deg:-0.2,mistake:-0.3,pit:-1,fail:-0.2,energyCost:-0.15},m:{pace:-0.25,quali:-0.25,overtake:25,defend:25,start:25,luck:20,deg:-0.35,mistake:-0.5,pit:-1.6,fail:-0.35,energyCost:-0.3},trainK:0.35,trainM:0.6};   /* 무릎 = 강한 재능 L3 하나쯤(추월 중앙값 +18 · 페이스 −0.16) — 하나만 가진 재능은 거의 그대로. pace/quali는 TAL_RK/TAL_QK를 곱하기 전 값(결승 랩당 최대 약 −0.14초 · 예전 상한 −0.18) */
-function tSoft(x,k,m,r){if(k>0) return x<=k?x:Math.min(m,k+(x-k)*r);return x>=k?x:Math.max(m,k+(x-k)*r)}
-function tfSoft(o){if(!o) return o;
-  for(const key in TCAP.k){const v=o[key];
-  if(typeof v==='number') o[key]=tSoft(v,TCAP.k[key],TCAP.m[key],TCAP.r)}
-  if(o.train&&typeof o.train==='object') for(const s in o.train){if(typeof o.train[s]==='number') o.train[s]=tSoft(o.train[s],TCAP.trainK,TCAP.trainM,TCAP.r)}
-  return o}
+/* TCAP · tSoft · tfSoft는 sim/race-core로 옮김(노트 169) */
 function tcapTune(o){if(o) for(const k in o){if(k==='k'||k==='m') Object.assign(TCAP[k],o[k]);else TCAP[k]=o[k]}return TCAP}
 function tcapInfo(G,ctx){const raw=talentFx(G,ctx||null,'any',1);
   const cap=talentFx(G,ctx||null,'any');
@@ -15359,25 +15484,7 @@ function tcapRows(G){   // 재능 시트 표시용: 레이스 중 공방 상황(
   return Object.keys(TCAP.k).filter(k=>typeof I.raw[k]==='number'&&I.raw[k]*TCAP.k[k]>0&&Math.abs(I.raw[k])>Math.abs(TCAP.k[k])*0.5).map(k=>{const f=u[k]||1,dp=k==='pace'||k==='quali'?2:f===100?0:1;
     const r=x=>+(x*f).toFixed(dp);
     return {k,raw:r(I.raw[k]),cap:r(I.cap[k]),m:r(TCAP.m[k]),hit:Math.abs(I.raw[k])>Math.abs(TCAP.k[k])}})}
-function whenOk(w,c){
-  if(w.wet!=null&&!!c.wet!==!!w.wet) return false;
-  if(w.track&&!w.track.includes(c.track)) return false;
-  if(w.phase&&!w.phase.includes(c.phase)) return false;
-  if(w.pos&&(c.pos<w.pos[0]||c.pos>w.pos[1])) return false;
-  if(w.chasing&&!c.chasing) return false;
-  if(w.defending&&!c.defending) return false;
-  if(w.tyreAge&&!(c.tyreAge>=w.tyreAge)) return false;
-  if(w.sc&&!c.scRestart) return false;
-  if(w.night&&!c.night) return false;
-  if(w.hot&&!c.hot) return false;
-  if(w.home&&!c.home) return false;
-  if(w.tier&&!w.tier.includes(c.tier)) return false;
-  if(w.session&&!w.session.includes(c.session)) return false;
-  if(w.mood&&!w.mood.includes(c.mood)) return false;
-  if(w.teammateNear&&!c.teammateNear) return false;
-  if(w.lead&&c.pos!==1) return false;
-  return true;
-}
+/* whenOk는 sim/race-core로 옮김(노트 169) */
 
 /* ---------------- talents shop ---------------- */
 const TCOST={N:60,R:120,SR:220,UR:400,U:0};
@@ -19795,7 +19902,7 @@ uiOn('modal:open',h=>{try{TL.mod(h)}catch(e){}});
    보내기는 ① 받을 곳이 있고(온라인 주간 파일 live.json의 "tele", https만) ② 플레이어가 동의했을 때만, 하루 한 번(text/plain POST · 5초 제한 · 실패해도 그날은 다시 안 보냄).
    지금은 받을 곳이 없어 아무것도 보내지 않는다 — 서버를 정하면 live.json에 주소만 넣고 배포하면 켜진다(앱 업데이트 없이). 보내는 것은 무작위 설치 번호와 숫자 집계뿐(이름 · 닉네임 · 저장 내용 · 창 제목 없음).
    테스트 모드(#qa · 자동화)에서는 window.__qaTele가 있어야 동작한다 */
-const BUILD="2026-12-01 11:30";   // build.py가 빌드 시각으로 바꾼다
+const BUILD="2026-12-01 20:48";   // build.py가 빌드 시각으로 바꾼다
 function teleDay(t){const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function teleMetrics(){try{TL.tick()}catch(e){}const L=TL.L;const m=x=>Math.round(x/6000)/10;const d0=k=>new Date(k+'T00:00:00').getTime();
   const inst=teleDay(L.inst||Date.now()),i0=d0(inst),age=Math.max(0,Math.round((d0(teleDay(Date.now()))-i0)/864e5));
@@ -22602,6 +22709,7 @@ async function showQuali(q){
   await sleep(WM==='full'?700:150);
 }
 function fmtLap(t){const m=Math.floor(t/60),s=(t%60).toFixed(3);return m?`${m}:${s.padStart(6,'0')}`:s}
+function visDiag(o){const a=window.__visD||(window.__visD=[]);a.push(o);if(a.length>40) a.shift()}   /* 기기 진단(노트 163): 사건 보냄 · 쏨 · 건너뜀 기록 — devperf가 읽는다 */
 async function runRace(i,pro){factsSync();
   const S=G.season,rc=W.races[i];
   $('#rBody').innerHTML='';
@@ -22834,9 +22942,12 @@ async function runRace(i,pro){factsSync();
         const tIn=R3V.spotIn?R3V.spotIn(v.id,v.s||0,v.k):null;
         if(tIn!=null&&incT[v.id]==null&&(v.k==='spin'||v.k==='mis')) incT[v.id]=tIn*1000*sp();   /* 중계 줄의 때는 스핀 · 실수만(접촉 · 펑크는 연출만) */
         if(tIn!=null&&(v.id===me1||v.o===me1)&&incM[v.k]==null) incM[v.k]=tIn*1000*sp();
-        setTimeout(()=>{try{if(R3V&&R3V.incident) R3V.incident(v.id,v.k,v.o)}catch(e){}},tIn!=null?tIn*1000:D*(0.08+0.8*((v.s||0)+0.5)/3))}
+        visDiag({k:v.k,id:v.id,lap:v.lap,s:v.s|0,t:tIn,D:D,L:RACE.lap});   /* 기기 진단(노트 163): 보낸 사건 — 언제 · 장면 길이 */
+        setTimeout(()=>{visDiag({fire:v.k,id:v.id,r3:!!(R3V&&R3V.incident)});try{if(R3V&&R3V.incident) R3V.incident(v.id,v.k,v.o)}catch(e){}},
+          tIn!=null?tIn*1000:D*(0.08+0.8*((v.s||0)+0.5)/3))}
       RACE._visI=VI.length}   /* 사건 연출(2026-11-21): 스핀 · 실수를 그 섹터 시점에 3D로 */
-    else if(RACE.vis) RACE._visI=RACE.vis.length;   /* [INCFX] 3D가 꺼진 동안의 사건은 나중에 켜도 다시 틀지 않는다(노트 163) */
+    else if(RACE.vis){const nv=RACE.vis.length-(RACE._visI||0);if(nv>0) visDiag({skip:nv,r3:!!R3V,L:RACE.lap});   /* [INCFX] 3D가 꺼진 동안의 사건은 */
+      RACE._visI=RACE.vis.length}   /* 나중에 켜도 다시 틀지 않는다(노트 163) */
     const X=(R3V&&R3V.crossings)?R3V.crossings():[],used=new Set(),meId=RACE.me.id||RACE.me.name;
     const incU={};const pickX=f=>{for(let i=0;i<X.length;i++){if(!used.has(i)&&f(X[i])){used.add(i);
       return X[i].t*1000*sp()}}
