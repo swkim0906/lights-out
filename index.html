@@ -6175,7 +6175,7 @@ function race(host,o){
     S.aSA.needsUpdate=true}
   var SPRAY=wet&&Q<1?pts3(700,1.6,0xd8e2f0,0.35):null,SPR=wet&&Q>=1?sprayMk(Q>=2?2200:1300):null,SMK=Q>=1?sprayMk(420,night?0x6a6e76:0x9a9ea6):null,SPARK=pts3(220,0.22,0xffb050,1);   /* SMK: 사건 연기(스핀 타이어 연기 · 고장 · 충돌) */
   /* [INCFX] 사건 연출(2026-12-01 노트 163 — 엔진에 이미 있는 사건을 3D로): 접촉 불꽃 · 탄소 조각(포물선 → 노면에 남음) · 런오프 먼지 · 펑크 바퀴 · 손상 · 엔진의 파편 구간 */
-  var DUST=Q>=1?sprayMk(260,0x9a8462):null,FXN={hit:0,crash:0,dust:0,pnc:0,dmg:0,deb:0,wing:0};
+  var DUST=Q>=1?sprayMk(260,0x9a8462):null,FXN={hit:0,crash:0,dust:0,pnc:0,dmg:0,deb:0,wing:0,tl:0,stop:0};
   var DBG=new T.BoxGeometry(0.22,0.035,0.12),DBM=new T.MeshStandardMaterial({color:0x15161a,roughness:0.6,metalness:0.2}),DBP=[],DBI=0,DEBS=-1;
   var DTP=new T.Vector3(),DTD=new T.Vector3(),DTN=new T.Vector3();
   function dbPiece(x,y,z,vx,vy,vz,life){var m=DBP[DBI%24];if(!m){m=new T.Mesh(DBG,DBM);sc.add(m);DBP[DBI%24]=m}DBI++;
@@ -6199,6 +6199,25 @@ function race(host,o){
       e.pncW.forEach(function(w){w.g.scale.y=0.78;w.g.position.y-=0.05});if(e.pncW.length) FXN.pnc++}
     else if(!e.pnc&&e.pncW){e.pncW.forEach(function(w){w.g.scale.y=1;w.g.position.y+=0.05});e.pncW=null}}
   function fwSide(e){return (hashS('fw|'+e.id)&1)?1:-1}   /* 앞날개가 떨어져 나가는 쪽(드라이버마다 정해짐) */
+  function incStop(e){var iv=e&&e.incV;if(!iv||iv.t!=null) return;   /* 사건 차(incV)의 손실 시작 — 장면 끝 순서 맞춤에서 화면 안 고정점 */
+    iv.t=gNow();iv.g=e.g;e.vis=true;e.incS=true;FXN.stop++}
+  /* 사건 연출 하나(화면의 incident · 3D 스스로의 때가 같이 씀): self = 사건 차(incV)의 때를 3D가 정함 — 화면 쪽 같은 사건이 나중에 오면 다시 하지 않는다 */
+  function incDo(id,k,o2,self){var e=cars[id],ok=function(x){return !!x&&!x.dnf&&!x.hid&&!(cine&&cine.e===x)};
+      if(!self&&e&&e.incV&&e.incV.t!=null&&(k==='spin'||k==='mis'||k==='contact')) return;
+      if(k==='contact'){var e3=o2!=null?cars[o2]:null;   /* [INCFX] 접촉: 두 차가 밀리며 흔들림 · 불꽃 · 조각(사고로 리타이어한 차는 주차 '쾅'이) */
+        if(ok(e)){if(!e.inc) incHit(e,1);fxBurst(e.m.position)}if(ok(e3)&&!e3.inc) incHit(e3,0.6);
+        if(e&&!e.dnf&&!e.dmgV){e.dmgV=true;if(wingCut(e.m,true,fwSide(e))) FXN.wing++}   /* 맞은 차(엔진이 손상을 준 차)의 앞날개가 이 순간 */
+        if(ok(e)) incStop(e);
+        return}
+      if(k==='pnc'){if(ok(e)){if(!e.inc) incHit(e,0.5);fxRubber(e.m.position)}
+        if(e&&!e.dnf&&!e.pnc){e.pnc=true;pncVis(e)}   /* 바퀴도 이 순간 내려앉는다 */
+        return}
+      if(k==='tl'){if(!ok(e)||e.inc||e.pd||e.pdH) return;   /* 트랙 한계: 굽이 바깥으로 흰 선을 완전히 넘었다가(차 가운데 = 가장자리 + 1m) 돌아온다 */
+        var tr0=idxAt(e.s),a7=tr0[0],k7=kSm[a7],so7=Math.abs(k7)>0.004?(k7>0?-1:1):((e.lane||0)>=0?1:-1);
+        e.inc={k:'tl',t0:performance.now(),dur:1400,sd:so7,A:Math.max(1,(so7>0?hwR[a7]:hwL[a7])+1-so7*(e.Lr||0))};FXN.tl++;return}
+      if(!ok(e)||(k!=='spin'&&k!=='mis')) return;
+      incStop(e);
+      e.inc={k:k,t0:performance.now(),dur:k==='spin'?1500:1100,sd:(e.lane||0)>=0?1:-1}}
   function pncSpark(e){var w=e.pncW&&e.pncW[0];if(!w) return;w.g.getWorldPosition(DTP);
     for(var q=0;q<2;q++) emit(SPARK,DTP.x,DTP.y-0.2,DTP.z,(R()-.5)*3,0.5+R()*1.5,(R()-.5)*3,0.25+R()*0.25)}
   function debSet(sec){if(sec===DEBS) return;DEBS=sec;   /* 엔진의 파편 구간(그 섹터의 사건 자리 ±) — 깃발이 치우거나 3랩이 지나면 사라진다 */
@@ -6583,6 +6602,12 @@ function frameAt(s,lane,out,d,nn,Lx){var r=idxAt(s),a=r[0],b=(a+1)%n,f=r[1];
     var tE=Math.max(0,e.gdur-0.35);   /* 장면 끝 맞춤은 0.35초 앞서(UI의 다음 랩 계산 · 타워 그리기보다 먼저 — 세그먼트 끝 순서 = 시뮬) */
     /* 피트 인(노트 108): 들어가는 차 · 이미 피트 길의 차(시뮬이 피트 손실을 두 랩에 나눌 때)는 숨기지 않는다 — 장면 끝에 순위는 시뮬, 그림은 피트 길 */
     if(e.jump&&(e.pitC||e.pd)){if(ts<tE) return;e.g=e.g1;e.gEnd=true;e.gk=(e.gk||0)+1;if(!e.pd) pitPark(e);return}
+    if(e.jump&&e.incV){var iv=e.incV;   /* [INCFX] 사건으로 크게 잃는 차: 숨기지 않는다 — 사건까지 제 갭, 사건 뒤 1초 동안 느려지다 새 갭(받침이 세웠다가 다시 달리게) */
+      if(iv.at==null){var T7=arriveIn(e,spotOf(iv.s,'inc'));iv.at=T7<e.gdur-2.2?T7:Math.max(0.3,(e.gdur-2.2)*0.5)}   /* 사건 코너 도착, 아니면 장면 가운데쯤 */
+      if(iv.t==null&&ts>=iv.at) incDo(e.id,iv.k,iv.o,true);
+      if(iv.t!=null&&!iv.done){var it=(now-iv.t)/1000;if(it<1) e.g=iv.g+Math.min(e.g1-iv.g,0.5*it*it);else{e.g=e.g1;iv.done=true;e.gk=(e.gk||0)+1}}
+      if(ts<tE){e.hid=iv.t==null&&tE-ts<1.5;return}   /* 사건이 오지 않으면 예전처럼 끝 무렵 숨었다가 새 자리 */
+      e.incV=null;if(iv.t!=null){e.g=e.g1;e.gEnd=true;return}}
     if(e.jump){if(ts<tE){e.hid=true;return}e.hid=false;e.g=e.g1;e.sim=null;e.gEnd=true;e.gk=(e.gk||0)+1;
       if(e.pitT) pitPark(e);return}   /* 피트 차는 장면 끝에 자기 박스로(노트 108) */   /* 큰 손실(피트 · 사고): 장면 동안 숨었다가 끝에 새 자리 */
     var u=e.span>0?Math.min(1,t/e.span):1,g=e.g0+(e.g1-e.g0)*u;
@@ -6771,7 +6796,7 @@ function frameAt(s,lane,out,d,nn,Lx){var r=idxAt(s),a=r[0],b=(a+1)%n,f=r[1];
     try{myGarage(c.c1)}catch(x){}}}
       var pt=e.tg;e.tg=c.gap;e.kn=null;e.kf=state.kf||null;
       if(!SCN){if(e.pd||e.pdH){e.lane=0;e.lv=0}   /* [ONTRACK] 피트 길 값이 남지 않게(노트 161) */
-        e.g0=e.g1=e.tg;e.g=e.tg;e.gdur=0;e.gEnd=true;e.jump=false;e.hid=false;e.pass=null;e.pd=null;e.pdH=false;e.pitC=false}
+        e.g0=e.g1=e.tg;e.g=e.tg;e.gdur=0;e.gEnd=true;e.jump=false;e.incV=null;e.hid=false;e.pass=null;e.pd=null;e.pdH=false;e.pitC=false}
       else{gStep(e,gNow());
         /* 컷(노트 108): 박스로 가는 중 · 박스에 선 피트 차는 이어 간다(출발은 새 시계로 다시 잰다) — 나가는 중 · 박스에 묶인 차 · 숨은 차는 트랙의 새 자리로 */
         if(SCN.cut&&(e.pdH||(e.pd&&(e.pd.ph==='out'||e.pd.ph==='merge')))){e.lane=0;e.lv=0;e.pd=null;e.pdH=false;e.hid=false;e.sim=null;e.off=0}
@@ -6780,6 +6805,8 @@ function frameAt(s,lane,out,d,nn,Lx){var r=idxAt(s),a=r[0],b=(a+1)%n,f=r[1];
         if(a0!==e.g){e.g=a0;e.sim=null;e.gk=(e.gk||0)+1}
         e.g0=a0;e.g1=e.tg;e.gS=e.sS=gNow();e.gdur=D;e.span=SCN.lapT;e.gEnd=false;e.pass=null;
         e.jump=Math.abs(e.tg-a0)>Math.max(4,SCN.lapT*0.05);
+        e.incV=e.jump&&c.incP&&e.tg>a0?{k:c.incP.k,s:c.incP.s,o:c.incP.o,t:null,g:a0}:null;   /* [INCFX] 사건 차는 숨기지 않는다(gStep) */
+        if(SCN.cut&&e.incS){e.sim=null;e.incS=false}   /* 컷: 서 있던 사건 차의 받침을 놓는다(새 장면의 제자리로) */
         if(!e.jump&&!e.pdH) e.hid=false}
       e.dnf=c.dnf;
       if(c.hide) e.hid=true;   /* [Q3D] 예선: 차고 · 트랙 밖 차는 숨김(리타이어 주차 연출 없이) */
@@ -6996,13 +7023,13 @@ function frameAt(s,lane,out,d,nn,Lx){var r=idxAt(s),a=r[0],b=(a+1)%n,f=r[1];
         e2.m.position.y+=Math.abs(Math.sin(kud.lt))*0.66;
         if(kud.bp){kud.bp.rotation.z=kud.lt*0.6;
         kud.hp.rotation.z=-kud.lt*3.6}}
-      if(e2.inc){var ic=e2.inc,iu=(now-ic.t0)/ic.dur,icA=ic.k==='spin'?3.6:ic.k==='hit'?0.8*(ic.a||1):2.4,icD=Math.sin(Math.PI*iu)*icA*ic.sd;
-        if(iu>=1) e2.inc=null;else{e2.m.position.addScaledVector(tmpN,icD);if(ic.k!=='hit') rubTrail(ic,e2.m.position,iu,now);
+      if(e2.inc){var ic=e2.inc,iu=(now-ic.t0)/ic.dur,icA=ic.k==='spin'?3.6:ic.k==='hit'?0.8*(ic.a||1):ic.A||2.4,icD=Math.sin(Math.PI*iu)*icA*ic.sd;
+        if(iu>=1) e2.inc=null;else{e2.m.position.addScaledVector(tmpN,icD);if(ic.k!=='hit'&&ic.k!=='tl') rubTrail(ic,e2.m.position,iu,now);
         if(ic.k==='hit') e2.m.rotation.y+=0.18*(ic.a||1)*Math.sin(3*Math.PI*iu)*(1-iu);   /* [INCFX] 접촉: 짧게 밀리며 흔들림 */
         var icL=fr[2]+icD;   /* 아스팔트 밖이면 먼지 */
         if(DUST&&ic.k!=='hit'&&Math.abs(icL)>(icL>0?hwR[fr[0]]:hwL[fr[0]])+0.2&&R()<0.8) dustAt(e2.m.position,2,tmpD.x*vv,tmpD.z*vv);
         if(ic.k==='spin') e2.m.rotation.y+=ic.sd*2*Math.PI*(iu<0.5?2*iu*iu:1-Math.pow(2-2*iu,2)/2);
-        if(SMK&&ic.k!=='hit'&&iu<0.75&&R()<0.85) incSmoke(e2,ic.k==='spin'?2:1,ic.k==='spin'?-1.6:1.75)}}   /* 사건 연출: 스핀 = 바깥으로 미끄러지며 한 바퀴 + 타이어 연기, 실수 = 넓게 나갔다 돌아옴 + 락업 연기 */
+        if(SMK&&ic.k!=='hit'&&ic.k!=='tl'&&iu<0.75&&R()<0.85) incSmoke(e2,ic.k==='spin'?2:1,ic.k==='spin'?-1.6:1.75)}}   /* 사건 연출: 스핀 = 바깥으로 미끄러지며 한 바퀴 + 타이어 연기, 실수 = 넓게 나갔다 돌아옴 + 락업 연기 */
       if(e2.pnc&&vv>4&&R()<0.35) pncSpark(e2);   /* [INCFX] 펑크: 내려앉은 바퀴에서 불꽃 */
       if(e2.dmgV&&vv>35&&R()<0.03){FXN.dmg++;var dmp=e2.m.position;   /* 손상: 앞쪽에서 가끔 불꽃 */
         emit(SPARK,dmp.x+tmpD.x*2.2,dmp.y+0.15,dmp.z+tmpD.z*2.2,(R()-.5)*3,1+R()*2,(R()-.5)*3,0.3+R()*0.3)}
@@ -7301,16 +7328,7 @@ function frameAt(s,lane,out,d,nn,Lx){var r=idxAt(s),a=r[0],b=(a+1)%n,f=r[1];
       var cmp=function(w){var S=w.ts||carMats().tyre,mt=w.tyre&&w.tyre.material;
       for(var k in S){if(S[k]===mt) return k}
       return '?'},ud=e.m.userData||{},lo=ud.lod&&ud.lod.lo;
-      return {p:[P.x,P.y,P.z],f:[F.x,F.y,F.z],tyre:e.tyre||null,hi:(ud.wheels||[]).map(cmp),lo:lo?lo.userData.wheels.map(cmp):[]}},incident:function(id,k,o2){var e=cars[id],ok=function(x){return !!x&&!x.dnf&&!x.hid&&!(cine&&cine.e===x)};
-      if(k==='contact'){var e3=o2!=null?cars[o2]:null;   /* [INCFX] 접촉: 두 차가 밀리며 흔들림 · 불꽃 · 조각(사고로 리타이어한 차는 주차 '쾅'이) */
-        if(ok(e)){if(!e.inc) incHit(e,1);fxBurst(e.m.position)}if(ok(e3)&&!e3.inc) incHit(e3,0.6);
-        if(e&&!e.dnf&&!e.dmgV){e.dmgV=true;if(wingCut(e.m,true,fwSide(e))) FXN.wing++}   /* 맞은 차(엔진이 손상을 준 차)의 앞날개가 이 순간 */
-        return}
-      if(k==='pnc'){if(ok(e)){if(!e.inc) incHit(e,0.5);fxRubber(e.m.position)}
-        if(e&&!e.dnf&&!e.pnc){e.pnc=true;pncVis(e)}   /* 바퀴도 이 순간 내려앉는다 */
-        return}
-      if(!ok(e)||(k!=='spin'&&k!=='mis')) return;
-      e.inc={k:k,t0:performance.now(),dur:k==='spin'?1500:1100,sd:(e.lane||0)>=0?1:-1}},_free:function(p,l,fov){FREE={p:p,l:l,fov:fov||50};
+      return {p:[P.x,P.y,P.z],f:[F.x,F.y,F.z],tyre:e.tyre||null,hi:(ud.wheels||[]).map(cmp),lo:lo?lo.userData.wheels.map(cmp):[]}},incident:function(id,k,o2){incDo(id,k,o2,false)},_free:function(p,l,fov){FREE={p:p,l:l,fov:fov||50};
       camMode=10;
       manual=true;
       dirEv=null},_at:function(s,lane){var P=new T.Vector3(),D=new T.Vector3(),N=new T.Vector3();
@@ -8002,6 +8020,9 @@ let AID=1;
 function pick2(a,rng){return a[Math.floor(rng()*a.length)]}
 function age(G){return G.age0+G.year-1}
 /* 그리드 레벨(커리어 칸 G.gl) — age(G)처럼 커리어 상태 읽기. 2026-12-01 구조: modes/grid-level에서 옮김(노트 160) */
+/* 모드 효과 표(2026-12-01 구조 — 아래층은 위층을 모른다): 그리드 레벨 · 선대 모드가 불러올 때 modeFx로 채운다. 기본 = 모드가 아무것도 하지 않음 */
+const MODE_FX={glSeat:()=>0,glMul:()=>1,glStats:(G,a,st)=>st,lgRec:()=>{},lgChron:()=>[],lgPreview:()=>[],lgLine:()=>{},lgAge:(G,a)=>{a.age++}};
+function modeFx(o){Object.assign(MODE_FX,o)}
 function glOf(G){return (G&&G.gl)|0}
 
 // AI 재능: 이번 랩(또는 공방 순간 o) 상황으로 평가. 눈에 띄는 차(라이벌 · 카이저 · 노아 · 선대 · 초대 · 신성 · 팀메이트 · 내 앞뒤 · 톱3)가 처음 깨우면 중계 한 줄(레이스당 4줄까지)
@@ -8077,15 +8098,15 @@ function relink(G){if(!G||typeof G!=='object') return G;const S=G.season;
     if(G.rival) by.rival=G.rival;
     S.field=S.field.map(a=>a&&a.id&&by[a.id]?by[a.id]:a)}
   if(S&&regOf(S.tier).top&&G.f1&&Array.isArray(S.teams)&&Array.isArray(G.f1.teams)&&S.teams!==G.f1.teams&&S.teams.length===G.f1.teams.length&&S.teams.every((t,i)=>t&&G.f1.teams[i]&&t.id===G.f1.teams[i].id)) S.teams=G.f1.teams;
-  migrate(G);   /* 저장 형식 판 옮기기(단계 H) — 예전 faMigrate · phMigrate도 여기서 */
+  migrate(G);   /* 저장 형식 판 옮기기(단계 H) — 예전 faMigrate · phMigrate도 여기서(고리로) */
   return G}
 /* 저장 형식 판(2026-11-23, 구조 단계 H — ARCHITECTURE.md 규칙 6): G.v는 이 게임의 세이브 표시(1), G.sv는 옮기기 판.
    불러올 때 relink가 공유 참조를 되살린 뒤 migrate(G)가 G.sv부터 SAVE_VERSION까지 MIGRATIONS를 차례로 돌린다(새 세이브는 없으면 0부터 —
    옮기기는 모두 이미 된 것을 다시 바꾸지 않는다). 저장 형식을 바꾸면 MIGRATIONS 끝에 함수 하나를 더하고 SAVE_VERSION을 올린다. */
 const SAVE_VERSION=6;
 const MIGRATIONS=[
-  G=>faMigrate(G),   // 0 → 1 (2026-11-20 [FAIR]): 예전 F1 필드를 공정판 분포로
-  G=>phMigrate(G),   // 1 → 2 (2026-11-23 [PHYS]): 정해 둔 F1 잠재력을 새 상단 · 상한에
+  G=>svHookRun('fair',G),   // 0 → 1 (2026-11-20 [FAIR]): 예전 F1 필드를 공정판 분포로(faMigrate — rules/fairness가 등록)
+  G=>svHookRun('ph',G),   // 1 → 2 (2026-11-23 [PHYS]): 정해 둔 F1 잠재력을 새 상단 · 상한에(phMigrate — rules/fairness가 등록)
   G=>svRenameKey(G,'pro','prodigy',v=>v&&typeof v==='object'&&'tgt' in v),   // 2 → 3 (2026-11-23 단계 H): 신성 정보 키 이름(모드 갈래와 겹치던 것) → prodigy
   // 3 → 4 (2026-11-24 [TLOAD]): 장착 칸 — 다음 주말에 엔지니어 추천으로 채운다
   G=>{const d=G&&G.d;if(d){if(!('tload' in d)) d.tload=null;if(!('tloadM' in d)) d.tloadM=null;if(!('tslotB' in d)) d.tslotB=0}},
@@ -8095,6 +8116,10 @@ const MIGRATIONS=[
   // 5 → 6 (2026-11-28 [STF]): 스태프 시장 — F1 세계가 있으면 빈 자리(null)만 둔다. 사람은 처음 읽을 때(rules stfOf · stfMarket) 지금 팀 값에서 만든다(층: 아래층은 위를 모른다)
   G=>{if(G&&G.f1&&!('staff' in G.f1)) G.f1.staff=null}];
 function migrate(G){if(!G||typeof G!=='object') return G;let v=G.sv|0;for(;v<SAVE_VERSION;v++) MIGRATIONS[v](G);G.sv=SAVE_VERSION;return G}
+/* 옮기기 고리(2026-12-01 구조 — 설비는 위층을 모른다): 규칙 값이 필요한 옮기기(FAIR · PHYS)는 그 규칙 모듈이 불러올 때 등록한다(rules/fairness) */
+const SV_HOOK={};
+function svHook(k,f){SV_HOOK[k]=f}
+function svHookRun(k,G){const f=SV_HOOK[k];if(f) f(G)}
 /* 세이브 안의 모든 객체에서 키 a(값이 ok인 것)를 b로 — 키 자리(순서)를 지킨다. 이미 b가 있으면 그대로 */
 function svRenameKey(G,a,b,ok){const seen=new Set(),st=[G];
   while(st.length){const o=st.pop();if(!o||typeof o!=='object'||seen.has(o)) continue;seen.add(o);
@@ -8106,18 +8131,6 @@ function engPotInit(G,e){if(e.pot!=null) return;
   e.pot=Math.min(99,e.skill+6+h%15);
   e.trait=e.trait!=null?e.trait:['sponge','nervous','genius','loyal',''][h%5];
   e.xp=e.xp||0}
-function phMigrate(G){if(!G||!G.f1||!Array.isArray(G.f1.drivers)||G.f1.ph1||!G.f1.fair) return;
-  const dk=FAIR.pk1-PH_PK1;
-  for(const a of G.f1.drivers){if(!a||a.pk==null) continue;
-  if(a.pk>=PH_CAP-1){a.pk=FAIR.cap;
-  continue}
-  const g=mulberry(hash('pk|'+a.id)),r=g();
-  a.pk=clamp(Math.round(a.pk+dk*Math.pow(r,FAIR.pkE)),a.ovr,FAIR.cap)}
-  G.f1.ph1=1}   /* [PHYS] 예전 세이브: 이미 정해 둔 F1 드라이버 잠재력(a.pk)을 새 잠재력 상단(pk1 230 → FAIR.pk1) · AI 능력 상한(1010 → FAIR.cap)에 한 번 맞춘다(예전 상한에 걸려 있던 정상급은 새 상한까지) */
-function faMigrate(G){if(!G||!G.f1||!Array.isArray(G.f1.drivers)||G.f1.fair) return;
-  for(const a of G.f1.drivers){if(!a||a.id==='rival'||a.legacy||a.id==='noa') continue;
-  a.ovr=clamp(a.ovr+FAIR.mig,300,FAIR.cap)}
-  G.f1.fair=1}   // 예전 세이브: F1 필드 중앙값 차(공정판 약 900 · 예전 약 830)만큼 한 번 — 라이벌 · 선대 · 노아는 자기 규칙
 
 /* ===== infra/data ===== */
 
@@ -8125,6 +8138,9 @@ const ENGV=39;  // 레이스·예선 엔진 판 — 물리를 바꾸면 올린�
 /* 시리즈 계열 규정(2026-11-23, 구조 단계 G — 규정은 데이터): data/series.js의 T[계열]. 없는 계열은 빈 규정 */
 const REG0=Object.freeze({});
 function regOf(tier){const T=D&&D.series&&D.series.T;return (T&&T[tier])||REG0}
+/* init 등록표(2026-12-01 구조 — 설비는 위층을 모른다): 위층 모듈이 불러올 때 dataInit으로 데이터 손질 단계를 건다 */
+const DATA_INIT=[];
+function dataInit(f){DATA_INIT.push(f)}
 function init(data){D=data;
   DATAV=null;
   i18nLoad();
@@ -8134,8 +8150,7 @@ function init(data){D=data;
   if(!D._mt){D.events=(D.events||[]).concat(D.events_tr||[],D.events_story||[]);
   D.endings=(D.endings||[]).concat(D.endings_tr||[],D.endings_story||[]);
   D._mt=1}
-  if(!D._evs){evScale(D);
-  D._evs=1}
+  for(const f of DATA_INIT) f(D);   /* 데이터를 고치는 init 단계 — 그 모듈이 등록(이벤트 보상 줄이기 = systems/story-events) */
   if(D.world){D.world.juniorTeams=flat(D.world.juniorTeams);
   D.world.altTeams=flat(D.world.altTeams)}
   return CORE}
@@ -8444,9 +8459,9 @@ function carList(G,W){
   const me={id:'me',name:d.name,call:d.call,me:1,team:S.team.id,st:{},nat:d.nat};
   for(const k of STATS) me.st[k]=eff(G,k);
   const list=[me];
-  for(const a of S.field){const c={id:a.id,name:a.name,call:a.call||a.name,team:a.team,st:glStats(G,a,aiStats(a)),ai:a,nat:a.nat};list.push(c)}
+  for(const a of S.field){const c={id:a.id,name:a.name,call:a.call||a.name,team:a.team,st:MODE_FX.glStats(G,a,aiStats(a)),ai:a,nat:a.nat};list.push(c)}
   /* [SRUL] jewel 원오프 */
-  for(const a of (W&&W.extra)||[]){list.push({id:a.id,name:a.name,call:a.call||a.name,team:a.team,st:glStats(G,a,aiStats(a)),ai:a,nat:a.nat,oneOff:1})}
+  for(const a of (W&&W.extra)||[]){list.push({id:a.id,name:a.name,call:a.call||a.name,team:a.team,st:MODE_FX.glStats(G,a,aiStats(a)),ai:a,nat:a.nat,oneOff:1})}
   for(const c of list){c.car=carRating(G,c.team,W.rid)+psCar(G,c,W.rid);
     c.mate=!c.me&&c.team===S.team.id;
     c.rival=!!c.ai&&(c.ai===G.rival||c.ai.id==='rival')}   /* [PUSPEC] 차마다: 팀 기준(그 해 공인 사양) + 장착한 유닛 사양의 차이(내 차 · AI 같은 식) */
@@ -9546,7 +9561,7 @@ Race.prototype._say=function(key,o,pri){
   const rep=Object.assign({},o,{me:this.G.d.call,other:o.other||'',pos:o.pos||'',lap:this.lap,track:this.W.tr.n,team:this.G.season.team.n,mate:this.mate?this.mate.call:'',talent:o.talent||'',rival:this.G.rival.call});
   t=t.replace(/\{(\w+)\}/g,(_,k)=>rep[k]!=null?rep[k]:'');
   if(!t) t=o.fallback||'';
-  if(t) this.lines.push({lap:this.lap,t:rv?'⚔ '+t:t,k:key,pri:pri||0,rv:rv?1:0});lgLine(this,key,o);
+  if(t) this.lines.push({lap:this.lap,t:rv?'⚔ '+t:t,k:key,pri:pri||0,rv:rv?1:0});MODE_FX.lgLine(this,key,o);
 };
 Race.prototype.aiTalSay=function(c,trig){if(this.sim) return;const S=this.aiSeen||(this.aiSeen={n:0,l:-9});if(S.n>=4||S.l===this.lap) return;
   const me=this.me,mi=this.order.indexOf(me),ci=this.order.indexOf(c);
@@ -9870,7 +9885,7 @@ Race.prototype.planLap=function(c,tf){const G=this.G,d=G.d,W=this.W,tr=W.tr,S=G.
       if(r<0.05) p.ev={s,k:'crash'};else if(r<0.25) p.ev={s,k:'spin',add:rnd(7,14)};else p.ev={s,k:'mis',add:rnd(1,3.5)}}
     // track limits
     if(!this.sc&&!this.vsc&&lap>1){const tlp=0.0045*(TL_TRACK[W.rid]||1)*(c.mode>0?1.8:c.mode<0?0.6:1)*(c.mode===2?1.5:1)*(1.35-c.st.cons/1000)*(1+this.w);
-      if(R()<tlp){c.tl=(c.tl||0)+1;
+      if(R()<tlp){c.tl=(c.tl||0)+1;this.visEv(c,'tl');
         if(c.tl<=2){if(c.me) this.say('tl_warn',{fallback:M('race.c.planLap.5',{cTl:c.tl})})}
         else if(c.tl===3){if(c.me){c.bw=1;this.say('tl_bw',{fallback:M('race.c.planLap.6')},1)}}
         else this.pen(c,'time',c.tl===4?5:10,M('race.c.planLap.7',{cTl:c.tl}))}}
@@ -10024,7 +10039,7 @@ Race.prototype.tryPass=function(B,A,i,s,SE){const G=this.G,d=G.d,W=this.W,tr=W.t
         B.hold=A.id;
         if(A.me&&this.rules.btl&&A.defB&&this.lap<=A.defB){A.time+=BTL.blkFail;
         B.time+=BTL.blkPush}
-        if(B.me&&this.rules.btl&&B.mode===2&&R()<BTL.goLock*(1+BTL.goKl*this.goK(B))){B.time+=0.6+R()*1.0;
+        if(B.me&&this.rules.btl&&B.mode===2&&R()<BTL.goLock*(1+BTL.goKl*this.goK(B))){B.time+=0.6+R()*1.0;this.visEv(B,'mis',s);
         this.say('atk_lock',{other:A.call,fallback:M('race.c.tryPass.3',{call:A.call})},1)}
         if(A.me&&this.rules.btl&&A.bst&&A.bst.def&&this.lap<=A.bst.until&&R()<BTL.holdPen) this.pen(A,'time',5,M('race.c.tryPass.4',{call:B.call}));
         if(A.me&&CR()<.35) this.say('defend_me',{other:B.call})}
@@ -11232,6 +11247,9 @@ function incSpot(R,s){const I=R.inc&&R.inc.I;
 const PNC={c:0.3,s:0.25,d:0.004,dl:3,v:[0.62,0.78]};
 Race.prototype.pncOk=function(c){return !!c&&!c.dnf&&c.pncL==null};
 /* [INCFX] 접촉을 3D 사건 기록에(2026-12-01 노트 163 — 결과 · 난수와 무관, push만): V = 피해 차 · F = 원인 차 · cr = 사고로 리타이어 */
+/* [INCFX] 3D 사건 기록 하나(push만): 트랙 한계(tl — 섹터는 랩 · 차 번호로 정함, 난수 없이) · 내 공격 잠김(mis) */
+Race.prototype.visEv=function(c,k,s){if(this.sim) return;const n=(this.sec&&this.sec.f&&this.sec.f.length)||3;
+  (this.vis||(this.vis=[])).push({lap:this.lap,id:c.id||c.name,k:k,s:s==null?(this.lap+(c.num|0))%n:s|0})};
 Race.prototype.visContact=function(V,F,s,cr){if(!this.sim)(this.vis||(this.vis=[])).push({lap:this.lap,id:V.id||V.name,o:F.id||F.name,k:'contact',s:s|0,cr:cr})};
 Race.prototype.debAt=function(s){this.deb={s:s|0,lap:this.lap,until:this.lap+PNC.dl}};   /* 파편: 다음 랩부터 dl랩 · 깃발(_neutral)이 치운다 */
 Race.prototype.punct=function(c,s,why){if(!this.pncOk(c)||(c.me&&this.cfNoPnc)) return false;   /* [WHY] 반사실 사본만: 내 펑크를 끈다(굴림은 rsub 안 — 본 줄 그대로) */
@@ -11834,7 +11852,7 @@ function evolveF1World(G){
   fmCalc(G);   /* [FORM] 이 시즌 폼(나이 · 시장 전) */
   // aging, retire, rookies, regulation shifts
   for(const a of G.f1.drivers){if(a.id==='rival'||a.id==='noa') continue;
-    if(a.legacy){lgAge(G,a);
+    if(a.legacy){MODE_FX.lgAge(G,a);
     continue}
     if(a.prodigy&&a.age<27) continue;
     a.age++;
@@ -12576,6 +12594,21 @@ function faQTal(G,W,c,wet,pos){if(!c.ai) return 0;
   tfSoft(tf);
   return Math.max(-0.2,(tf.quali||0)*TAL_QK+(tf.pace||0)*TAL_RK*0.5)}
 const PH_PK1=230,PH_CAP=1010;
+/* 예전 세이브 옮기기(2026-12-01 구조 — 설비 infra/save에서 옮김): FAIR · PH 값을 쓰므로 그 값 곁에. 설비 MIGRATIONS가 svHookRun으로 부른다 */
+function phMigrate(G){if(!G||!G.f1||!Array.isArray(G.f1.drivers)||G.f1.ph1||!G.f1.fair) return;
+  const dk=FAIR.pk1-PH_PK1;
+  for(const a of G.f1.drivers){if(!a||a.pk==null) continue;
+  if(a.pk>=PH_CAP-1){a.pk=FAIR.cap;
+  continue}
+  const g=mulberry(hash('pk|'+a.id)),r=g();
+  a.pk=clamp(Math.round(a.pk+dk*Math.pow(r,FAIR.pkE)),a.ovr,FAIR.cap)}
+  G.f1.ph1=1}   /* [PHYS] 예전 세이브: 이미 정해 둔 F1 드라이버 잠재력(a.pk)을 새 잠재력 상단(pk1 230 → FAIR.pk1) · AI 능력 상한(1010 → FAIR.cap)에 한 번 맞춘다(예전 상한에 걸려 있던 정상급은 새 상한까지) */
+function faMigrate(G){if(!G||!G.f1||!Array.isArray(G.f1.drivers)||G.f1.fair) return;
+  for(const a of G.f1.drivers){if(!a||a.id==='rival'||a.legacy||a.id==='noa') continue;
+  a.ovr=clamp(a.ovr+FAIR.mig,300,FAIR.cap)}
+  G.f1.fair=1}   // 예전 세이브: F1 필드 중앙값 차(공정판 약 900 · 예전 약 830)만큼 한 번 — 라이벌 · 선대 · 노아는 자기 규칙
+svHook('fair',faMigrate);
+svHook('ph',phMigrate);
 // [TLOAD] AI 장착: 그 무대 칸 수만큼 같은 점수로(talPick) — 예상 순위는 필드 능력 순 · 흔들림은 팀 전략 품질 · 예선과 결승이 같은 장착(같은 열쇠)
 function faLoad(G,W,c,tal){if(!tal) return tal;const S=G.season,n=Math.min(TLOAD.max,(S?regOf(S.tier).tslot:0)||TLOAD.def);
   const F=(S&&S.field)||[],rk=F.filter(a=>a&&a.ovr>((c.ai&&c.ai.ovr)||0)).length+1,tq=faStratQ(G,c),cx=talCx(G,W,rk,c.nat,c.mood||2);
@@ -14044,7 +14077,7 @@ function f1Val(G,pos,mateWin,teamId){const d=G.d;const rk=f1CarRank(G,teamId);co
   const dx=exp-pos;
   const perf=dx>0?Math.min(16,dx*2):Math.max(-27,dx*3);  // 2026-11-06: 꼴찌 차로 14~20위만 해도 톱 팀 제안이 오던 것(시나리오 '마지막 기회') — 기대 순위 압축, 초과 성적은 ×2·최대 +16
   const prev=G.f1Perf!=null?G.f1Perf*0.4:0;
-  const v=80-glSeat(G)+perf+prev+(mateWin==null?0:mateWin?8:-10)+clamp((avgStat(d)-650)/8,-10,14)+d.rep*0.12+Math.min(6,d.fans/500000)+(d.flags.academy_member?6:0)-(a>=32?(a-31)*3:0)+clamp(d.trust||0,-6,6);
+  const v=80-MODE_FX.glSeat(G)+perf+prev+(mateWin==null?0:mateWin?8:-10)+clamp((avgStat(d)-650)/8,-10,14)+d.rep*0.12+Math.min(6,d.fans/500000)+(d.flags.academy_member?6:0)-(a>=32?(a-31)*3:0)+clamp(d.trust||0,-6,6);
   return {v,perf,exp,rk}}
 const SEAT_TH={1:108,2:94,3:76,4:60};
 function seatInfo(G){const S=G.season,c=G.contract;if(!S||!regOf(S.tier).top||!c||!G.f1) return null;const done=S.cal.filter(r=>r.done).length;
@@ -14820,7 +14853,7 @@ function h2hRecord(G,race,res,out){const S=G.season,d=G.d;if(race.rc.sprint) ret
     H.st=win?(H.st>0?H.st+1:1):(H.st<0?H.st-1:-1);
     out.h2h={win,w:H.w,l:H.l,st:H.st,sw:S.rh.w,sl:S.rh.l,rpos:rv.dnf?null:res.indexOf(rv)+1}}}
   const mt=res.find(c=>c.mate);if(mt){S.mh=S.mh||{w:0,l:0};const win=vs(mt,S.mh);if(win!=null) out.mh={win,w:S.mh.w,l:S.mh.l,name:mt.call||mt.name}}
-  lgRec(G,race,res,out);
+  MODE_FX.lgRec(G,race,res,out);
   if(race.rc.i===race.W.races.length-1&&!out.dnf&&out.pos<=10) d.bond.eng=clamp(d.bond.eng+(out.pos<=3?2:1),0,100);
   // 팀메이트: 둘 다 포인트면 +1, 1-2 피니시면 +2 (관계 단계 mateStage)
   if(race.rc.i===race.W.races.length-1&&mt&&!mt.dnf&&!out.dnf&&S.mate&&S.mate!=='rival'){mrelOf(G);
@@ -15526,6 +15559,7 @@ function reqOk(G,r,ctx){
    이벤트를 켠 봇이 커리어당 능력치마다 +81 · 재능 6레벨 · 컨디션을 받아 F1 진출이 31 → 75%였다. 끄기: init 전에 C.evsTune({on:0}) */
 const EVS={st:0.5,moodMax:3};
 function evsTune(o){if(o) Object.assign(EVS,o);return EVS}
+dataInit(D=>{if(!D._evs){evScale(D);D._evs=1}});   /* init 때 한 번(예전 설비 init 안 — 층) */
 function evScale(D){
   const fx1=fx=>{if(!fx||typeof fx!=='object'||Array.isArray(fx)) return;
     for(const k of STATS){const v=fx[k];
@@ -15678,7 +15712,7 @@ function evCount(G){if(!G.evS||G.evS.y!==G.year) G.evS={y:G.year,n:0};G.evS.n++}
 
 const PERKS=i18nTbl('PERKS',[{id:'reroll',n:'',max:3,cost:[30,60,100]},{id:'money',n:'',max:5,cost:[20,35,50,70,90]},{id:'tp',n:'',max:5,cost:[20,35,50,70,90]},{id:'cap',n:'',max:5,cost:[40,70,100,140,180]},{id:'stat',n:'',max:3,cost:[40,80,120]}]);
 function legacyPoints(G){const r=G.d.rec;
-  return Math.round(glMul(G)*(G.d.flags.retire_top?1.15:1)*Math.min(400,10+(r.wins_total||0)*0.6+(r.wins_f1||0)*3+(r.titles_f1||0)*30+(r.seasons_f1||0)*4+Object.keys(r).filter(k=>k.startsWith('titles_')).reduce((a,k)=>a+r[k]*6,0)+(r.podiums_f1||0)*0.8+(G.history.length)*2))}
+  return Math.round(MODE_FX.glMul(G)*(G.d.flags.retire_top?1.15:1)*Math.min(400,10+(r.wins_total||0)*0.6+(r.wins_f1||0)*3+(r.titles_f1||0)*30+(r.seasons_f1||0)*4+Object.keys(r).filter(k=>k.startsWith('titles_')).reduce((a,k)=>a+r[k]*6,0)+(r.podiums_f1||0)*0.8+(G.history.length)*2))}
 function applyLegacy(G,meta){const d=G.d;const pk=(meta&&meta.perks)||{};
   if(pk.money) d.money+=pk.money*100000;if(pk.tp) d.tp+=pk.tp*40;
   if(pk.cap) for(const k of STATS) d.cap[k]=Math.min(995,d.cap[k]+pk.cap*12);
@@ -15785,7 +15819,7 @@ function chronicle(G){const C0=D.chronicle||{};const d=G.d,r=d.rec;const pk=a=>a
   const al=(G.arcLog||[]).map((a,i)=>[a,i]);
   const sel=al.sort((x,y)=>((y[0].end!=='mid')-(x[0].end!=='mid'))||(y[1]-x[1])).slice(0,4).sort((x,y)=>x[1]-y[1]).map(x=>x[0]);
   for(const a of sel){const l=(C0.arc||{})[a.id+'_'+a.end];if(l) out.push(M('cr.chronicle.1',{age:a.age,l}))}
-  out.push(...lgChron(G));out.push(pk(C0.close));const lines=out.filter(Boolean);for(const f of CHRON_MODS) f(G,lines);return lines}
+  out.push(...MODE_FX.lgChron(G));out.push(pk(C0.close));const lines=out.filter(Boolean);for(const f of CHRON_MODS) f(G,lines);return lines}
 /* 일지(P0-3, 2026-11-17): log(G,글)은 예전처럼 글을 저장, logM(G,id,{…})은 문장 id + 매개변수로 저장하고 보여 줄 때 journalTxt가 그 순간의 언어로 그린다(예전 세이브의 글은 그대로) */
 function journalTxt(x){return typeof x==='string'?x:x&&x.m?M('cr.log.line',{age:x.a,t:M(x.m,x.p)}):''}
 function logM(G,m,p){G.journal.push({a:age(G),m,p});if(G.journal.length>300) G.journal.shift()}
@@ -15828,7 +15862,7 @@ function seasonPreview(G){const S=G.season;if(!S) return null;const d=G.d;const 
     if(ci) out.push({k:'cc',t:M('cc.pv.t',{pos:ci.prev,prize:'$'+ci.pz+'M'}),s:M('cc.pv.s',{C:'$'+ci.C+'M',atr:Math.round(ci.atr*100),tail:ci.reg?M('cc.pv.reg'):''})})}   /* [CC] 작년 컨스트럭터 순위 → 올해 예산 · ATR */
   if(S.goal) out.push({k:'goal',t:M('cr.seasonPreview.18',{txt:S.goal.txt}),s:M('cr.seasonPreview.19')});
   if(G.arc&&G.arc.y===G.year){const A=arcDef(G.arc.id);if(A) out.push({k:'arc',t:arcSub(A.title,G.arc.v),s:arcSub(A.teaser,G.arc.v)})}
-  out.push(...lgPreview(G));
+  out.push(...MODE_FX.lgPreview(G));
   const dr=dreamInfo(G);
   if(dr) out.push({k:'dream',t:M('cr.seasonPreview.20',{drN:dr.n}),s:dr.ok?M('cr.seasonPreview.21'):String(dr.hub||'').replace(/^꿈\s*·\s*/,'')});
   {const L=whyLesson(G),w=L&&whyLine(L,0);if(w) out.push({k:'wlast',t:w.t,s:w.s})}   /* [WHY] 지난 시즌 순위 변화 합 · 가장 많이 잃은 곳 */
@@ -16279,6 +16313,7 @@ function glStats(G,a,st){const v=glAI(G,a)+dyAI(G,a);if(!v) return st;for(const 
 function glSeat(G){const l=glOf(G);return l>=2?l*2+2:0}  // GL2 +6 → GL10 +22: 톱 팀 시트가 멀어진다
 function glRetry(G){return glOf(G)>=6?1:3}
 function glMul(G){return 1+glOf(G)*0.12}
+modeFx({glSeat,glMul,glStats});   /* 아래층이 MODE_FX로 부른다(층) */
 function glInfo(lv){return GL.slice(0,lv+1).map((x,i)=>({lv:i,n:x.n,d:x.d}))}
 
 /* ===== modes/legacy-guests ===== */
@@ -16457,6 +16492,7 @@ function guestTier(e){const v=4+Math.min(75,(e.titles||0)*15+(e.wins||0));return
 // 받는 쪽이 키운 결과를 보낸 사람에게 알려 줄 텍스트
 function guestReport(G,id){if(!G||!G.lg) return '';const e=G.lg.list.find(x=>x.id===id);if(!e) return '';const h=G.lg.h2h[id]||{w:0,l:0,n:0,duel:0,dw:0};
   return M('cr.guestReport.3',{name:e.name,hN:h.n,hL:h.l,hW:h.w,v1:h.duel?M('cr.guestReport.1',{duel:h.duel}):'',v2:e.st==='ret'?M('cr.guestReport.2'):''})}
+modeFx({lgRec,lgChron,lgPreview,lgLine,lgAge});   /* 아래층이 MODE_FX로 부른다(층) */
 
 /* ===== modes/scenarios ===== */
 
@@ -19759,7 +19795,7 @@ uiOn('modal:open',h=>{try{TL.mod(h)}catch(e){}});
    보내기는 ① 받을 곳이 있고(온라인 주간 파일 live.json의 "tele", https만) ② 플레이어가 동의했을 때만, 하루 한 번(text/plain POST · 5초 제한 · 실패해도 그날은 다시 안 보냄).
    지금은 받을 곳이 없어 아무것도 보내지 않는다 — 서버를 정하면 live.json에 주소만 넣고 배포하면 켜진다(앱 업데이트 없이). 보내는 것은 무작위 설치 번호와 숫자 집계뿐(이름 · 닉네임 · 저장 내용 · 창 제목 없음).
    테스트 모드(#qa · 자동화)에서는 window.__qaTele가 있어야 동작한다 */
-const BUILD="2026-12-01 06:54";   // build.py가 빌드 시각으로 바꾼다
+const BUILD="2026-12-01 11:30";   // build.py가 빌드 시각으로 바꾼다
 function teleDay(t){const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function teleMetrics(){try{TL.tick()}catch(e){}const L=TL.L;const m=x=>Math.round(x/6000)/10;const d0=k=>new Date(k+'T00:00:00').getTime();
   const inst=teleDay(L.inst||Date.now()),i0=d0(inst),age=Math.max(0,Math.round((d0(teleDay(Date.now()))-i0)/864e5));
@@ -21950,9 +21986,10 @@ function r3State(R){const lead=R.order.find(c=>!c.dnf)||R.order[0];
   let pg=0;
   const KN=r3Knots(R);
   /* [INCFX] 이번 장면에 아직 보이지 않은 접촉 · 펑크(R._visI 뒤)의 손상 · 펑크 상태는 넘기지 않는다 — 3D가 그 연출 순간에 켠다(노트 163) */
-  const VH={};{const VI=R.vis||[];for(let i=(R._visI||0);i<VI.length;i++){const v=VI[i];if(v.k==='contact'||v.k==='pnc') VH[v.k+'|'+v.id]=1}}
+  const VH={},VJ={};{const VI=R.vis||[];for(let i=(R._visI||0);i<VI.length;i++){const v=VI[i];if(v.k==='contact'||v.k==='pnc') VH[v.k+'|'+v.id]=1;
+    if(v.k==='spin'||v.k==='mis'||v.k==='contact') VJ[v.id]={k:v.k,s:v.s|0,o:v.o||null}}}   /* 사건으로 크게 잃는 차는 3D가 숨기지 않고 그 연출을 보인다(incP) */
   return {lap:R.lap|0,laps:R.laps|0,deb:R.deb&&R.lap<=R.deb.until?(R.deb.s|0):-1,scene:R._scene||null,sc:!!(R.sc||R.vsc||R.red),scCar:!!R.sc&&!R.vsc&&!R.red&&!R.slow,flag:R.red?'RED':R.sc?((R.flN&&R.flN.sc)||'SC'):R.vsc?((R.flN&&R.flN.vsc)||'VSC'):'',kf:KN?KN.kf:null,list:R.order.map((c,i)=>{const tc=c.me?teamCols().c1:teamColor(c.team);
-  return {id:c.id||c.name,name:(lgIs(c)?lgM(c):c.ai&&c.ai.prodigy?'✧':'')+String(c.name||'').split(' ').pop(),pos:i+1,me:!!c.me,helm:c.me?(meta.helm||null):aiHelm(c),rv:!!(c.rival||c.id==='rival'),dnf:!!c.dnf,dnfK:c.dnf?String(c.dnf):null,gap:c.dnf?Math.max(0,(c.time||0)-(lead.time||0)):(pg=Math.max(pg,(c.time||0)-(lead.time||0))),c1:tc,c2:c.me?(teamCols().c2||'#ffffff'):teamColor2(c.team),num:r3Num(c),tcam:r3Tcam(R,c),tyre:c.comp||'M',ta:c.age|0,dmg:c.dmg>0&&!VH['contact|'+(c.id||c.name)]?1:0,pnc:c.pncL!=null&&!VH['pnc|'+(c.id||c.name)]?1:0,gs:KN&&!c.dnf?KN.g[c.id||c.name]||null:null}})}}
+  return {id:c.id||c.name,name:(lgIs(c)?lgM(c):c.ai&&c.ai.prodigy?'✧':'')+String(c.name||'').split(' ').pop(),pos:i+1,me:!!c.me,helm:c.me?(meta.helm||null):aiHelm(c),rv:!!(c.rival||c.id==='rival'),dnf:!!c.dnf,dnfK:c.dnf?String(c.dnf):null,gap:c.dnf?Math.max(0,(c.time||0)-(lead.time||0)):(pg=Math.max(pg,(c.time||0)-(lead.time||0))),c1:tc,c2:c.me?(teamCols().c2||'#ffffff'):teamColor2(c.team),num:r3Num(c),tcam:r3Tcam(R,c),tyre:c.comp||'M',ta:c.age|0,dmg:c.dmg>0&&!VH['contact|'+(c.id||c.name)]?1:0,incP:VJ[c.id||c.name]||null,pnc:c.pncL!=null&&!VH['pnc|'+(c.id||c.name)]?1:0,gs:KN&&!c.dnf?KN.g[c.id||c.name]||null:null}})}}
 /* 2026-11-20 블렌더 차 리버리: 팀 둘째 색(예전엔 AI 차 둘째 색이 늘 흰색) · T캠(팀의 첫째 차 검정 · 둘째 형광 노랑 — 실제 F1 규정, 같은 팀 안 id 순서) */
 function teamColor2(id){try{const S=G.season;
   if(!!C.regOf(S.tier).top){const t=C.f1Team(G,id);
@@ -22297,7 +22334,7 @@ function mapAnim(dur){if(!MAP) return;
   const t0=performance.now();
   const fr=now=>{const t=Math.min(1,(now-t0)/Math.max(16,dur));
   mapDraw(t);
-  if(t<1&&!RACE.pending) requestAnimationFrame(fr)};
+  if(t<1&&RACE&&!RACE.pending) requestAnimationFrame(fr)};   /* 레이스가 끝나 RACE가 비면 멈춘다(장면 남은 시간 동안 도는 중 — laddertest360 오류) */
   requestAnimationFrame(fr)}
 let SU=null;
 function setupHTML(){const v=SU.v;const done=SU.runs.length;
@@ -22751,7 +22788,7 @@ async function runRace(i,pro){factsSync();
       const VI0=RACE.vis||[],me0=RACE.me.id||RACE.me.name,psL=[],ptL=[];let foc=null;
       for(let vi=(RACE._visF||0);vi<VI0.length;vi++){const v=VI0[vi];if(v.k==='pass') psL.push({id:v.id,o:v.o,s:v.s});
         if(v.k==='pit'&&v.id!==me0) ptL.push(v.id);   /* 피트 인(노트 108): 3D가 근처 차의 피트 길 진입을 보인다 */
-        if(v.id!==me0&&v.o!==me0) continue;if(v.k==='spin'||v.k==='mis'||v.k==='pnc'||v.k==='contact'){if(!foc||foc.k==='pass') foc=v.k==='pnc'||v.k==='contact'?Object.assign({},v,{k:'mis'}):v}else if(v.k==='pass'&&!foc) foc=v}   /* [PNC] 내 펑크 = 흔들림 · 연기(3D 'mis') */
+        if(v.id!==me0&&v.o!==me0) continue;if(/^(spin|mis|pnc|contact|tl)$/.test(v.k)){if(!foc||foc.k==='pass') foc=/^(pnc|contact|tl)$/.test(v.k)?Object.assign({},v,{k:'mis'}):v}else if(v.k==='pass'&&!foc) foc=v}   /* [PNC] 내 펑크 = 흔들림 · 연기(3D 'mis') */
       RACE._visF=VI0.length;
       /* r3State가 3D에 넘긴다(이번 갱신 한 번만) */
       RACE._scene={cut:cutNow,lapT:(W&&W.tr&&W.tr.lap)||80,focus:cutNow&&foc?{k:foc.k,s:foc.s|0,id:foc.id,o:foc.o||null}:null,passes:psL,pits:ptL}}
@@ -22790,11 +22827,13 @@ async function runRace(i,pro){factsSync();
       continue}
     // 라인 시간 배치: 추월/피추월은 3D에서 두 차가 실제로 교차하는 순간, 피트·페널티는 세그먼트 초반, 나머지는 균등 분배
     const incT={};   /* 사건 자리(노트 108): 스핀 · 실수가 3D에서 일어나는 시각(명목 ms) — 그 중계 줄도 그때 */
+    const incM={},me1=RACE.me.id||RACE.me.name;   /* [INCFX] 내가 낀 사건의 종류별 시각 — 트랙 한계 · 접촉 줄도 그 순간에(노트 163) */
     if(R3V&&R3V.incident&&RACE.vis){const VI=RACE.vis;
-      for(let vi=(RACE._visI||0);vi<VI.length;vi++){const v=VI[vi];if(v.k!=='spin'&&v.k!=='mis'&&v.k!=='contact'&&v.k!=='pnc') continue;
+      for(let vi=(RACE._visI||0);vi<VI.length;vi++){const v=VI[vi];if(!/^(spin|mis|contact|pnc|tl)$/.test(v.k)) continue;
         /* 그 섹터의 코너에 이번 장면 안에 닿으면 그 순간(노트 108), 아니면 예전처럼 섹터 시점 */
         const tIn=R3V.spotIn?R3V.spotIn(v.id,v.s||0,v.k):null;
         if(tIn!=null&&incT[v.id]==null&&(v.k==='spin'||v.k==='mis')) incT[v.id]=tIn*1000*sp();   /* 중계 줄의 때는 스핀 · 실수만(접촉 · 펑크는 연출만) */
+        if(tIn!=null&&(v.id===me1||v.o===me1)&&incM[v.k]==null) incM[v.k]=tIn*1000*sp();
         setTimeout(()=>{try{if(R3V&&R3V.incident) R3V.incident(v.id,v.k,v.o)}catch(e){}},tIn!=null?tIn*1000:D*(0.08+0.8*((v.s||0)+0.5)/3))}
       RACE._visI=VI.length}   /* 사건 연출(2026-11-21): 스핀 · 실수를 그 섹터 시점에 3D로 */
     else if(RACE.vis) RACE._visI=RACE.vis.length;   /* [INCFX] 3D가 꺼진 동안의 사건은 나중에 켜도 다시 틀지 않는다(노트 163) */
@@ -22806,6 +22845,7 @@ async function runRace(i,pro){factsSync();
       if(l.k==='overtake_me') at=pickX(c=>c.b===meId);else if(l.k==='overtaken_me') at=pickX(c=>c.a===meId);else if(/overtake_other|lead_change/.test(l.k)) at=pickX(()=>true);
       if(/pit_me|pen_serve|radio_pit|repair/.test(l.k)) at=D*0.12;
       if(l.k==='mistake_me'&&incT[meId]!=null) at=incT[meId];
+      else if((l.k==='tl_warn'||l.k==='tl_bw')&&incM.tl!=null) at=incM.tl;else if(/^collision(_d)?$/.test(l.k)&&incM.contact!=null) at=incM.contact;
       else if(l.k==='spin_other'){const k2=Object.keys(incT).find(k=>k!==meId&&!incU[k]);if(k2){incU[k2]=1;at=incT[k2]}}
       if(at==null) at=D*(0.12+0.72*(i+0.5)/Math.max(1,n));
       return [l,imp,Math.max(0,Math.min(D*0.93,at))]}).sort((a,b)=>a[2]-b[2]);
